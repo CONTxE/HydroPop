@@ -1,9 +1,10 @@
-const CACHE_NAME = 'hydropop-v2';
+const CACHE_NAME = 'hydropop-v3';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './manifest.webmanifest',
+  './src/storage.js',
   './src/state.js',
   './src/audio.js',
   './src/mascots.js',

@@ -1,4 +1,13 @@
-const STORAGE_KEY = 'hydropop_pwa_state_v2';
+import {
+  dateKey,
+  exportBackupJson,
+  importBackupJson,
+  loadData,
+  resetData,
+  saveData
+} from './storage.js';
+
+export { dateKey, exportBackupJson, importBackupJson, loadData, resetData, saveData };
 
 export const DRINK_TYPES = [
   { id: 'water', label: 'Acqua', detail: 'Acqua naturale', factor: 1.0, icon: 'water_drop', tone: 'primary' },
@@ -10,206 +19,60 @@ export const DRINK_TYPES = [
 export const EVOLUTION_LEVELS = [
   {
     level: 0,
-    id: 'drop',
-    name: 'La Goccia',
-    subtitle: 'Livello 0 • Inizio',
-    xpTargetL: 0,
-    daysTarget: 0,
-    hint: 'Disponibile subito al primo avvio'
+    key: 'drop',
+    name: 'Goccia',
+    shortName: 'Goccia',
+    daysRequired: 0,
+    hint: 'Sbloccato di default'
   },
   {
     level: 1,
-    id: 'dispenser',
-    name: 'Il Boccione',
-    subtitle: 'Livello 1 • 5 L XP',
-    xpTargetL: 5,
-    daysTarget: 2,
-    hint: '5 L XP o 2 giorni al 100%'
+    key: 'dispenser',
+    name: 'Boccione da ufficio',
+    shortName: 'Boccione',
+    daysRequired: 2,
+    hint: '2 giorni al 100%'
   },
   {
     level: 2,
-    id: 'fishbowl',
-    name: 'Boccia del Pesce Rosso',
-    subtitle: 'Livello 2 • 18 L XP',
-    xpTargetL: 18,
-    daysTarget: 7,
-    hint: '18 L XP o 7 giorni al 100%'
+    key: 'fishbowl',
+    name: 'Boccia del pesce rosso',
+    shortName: 'Boccia del Pesce',
+    daysRequired: 7,
+    hint: '7 giorni al 100%'
   },
   {
     level: 3,
-    id: 'pool',
-    name: 'Piscina Gonfiabile',
-    subtitle: 'Livello 3 • 40 L XP',
-    xpTargetL: 40,
-    daysTarget: 15,
-    hint: '40 L XP o 15 giorni al 100%'
+    key: 'pool',
+    name: 'Piscina gonfiabile',
+    shortName: 'Piscina',
+    daysRequired: 15,
+    hint: '15 giorni al 100%'
   },
   {
     level: 4,
-    id: 'aqueduct',
-    name: "L'Acquedotto",
-    subtitle: 'Livello 4 • 75 L XP',
-    xpTargetL: 75,
-    daysTarget: 30,
-    hint: '75 L XP o 30 giorni al 100%'
+    key: 'aqueduct',
+    name: 'Acquedotto',
+    shortName: 'Acquedotto',
+    daysRequired: 30,
+    hint: '30 giorni al 100%'
   },
   {
     level: 5,
-    id: 'earth',
-    name: 'Il Pianeta Terra',
-    subtitle: 'Livello 5 • 150 L XP',
-    xpTargetL: 150,
-    daysTarget: 60,
-    hint: '150 L XP o 60 giorni al 100%'
+    key: 'earth',
+    name: 'Pianeta Terra',
+    shortName: 'Pianeta Terra',
+    daysRequired: 60,
+    hint: '60 giorni al 100%'
   }
 ];
-
-export function dateKey(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
 
 export function getDrinkMeta(drinkId) {
   return DRINK_TYPES.find((d) => d.id === drinkId) || DRINK_TYPES[0];
 }
 
-function buildInitialHistory() {
-  const history = {};
-  const sampleTotals = [2100, 2300, 1900, 2400, 2200, 2050];
-  const now = new Date();
-
-  for (let i = 6; i >= 1; i--) {
-    const d = new Date(now);
-    d.setDate(now.getDate() - i);
-    const key = dateKey(d);
-    const total = sampleTotals[6 - i];
-    history[key] = [
-      {
-        id: `seed-${key}-1`,
-        amountMl: Math.round(total * 0.35),
-        effectiveMl: Math.round(total * 0.35),
-        drinkId: 'water',
-        label: 'Bottiglia mattino',
-        timestamp: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9, 15).getTime()
-      },
-      {
-        id: `seed-${key}-2`,
-        amountMl: Math.round(total * 0.35),
-        effectiveMl: Math.round(total * 0.35),
-        drinkId: 'water',
-        label: 'Bottiglia pranzo',
-        timestamp: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 13, 30).getTime()
-      },
-      {
-        id: `seed-${key}-3`,
-        amountMl: total - 2 * Math.round(total * 0.35),
-        effectiveMl: total - 2 * Math.round(total * 0.35),
-        drinkId: 'infusion',
-        label: 'Tisana pomeridiana',
-        timestamp: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 17, 45).getTime()
-      }
-    ];
-  }
-
-  const today = dateKey(now);
-  const t1 = new Date(now.getTime() - 1000 * 60 * 195).getTime();
-  const t2 = new Date(now.getTime() - 1000 * 60 * 95).getTime();
-  const t3 = new Date(now.getTime() - 1000 * 60 * 42).getTime();
-
-  history[today] = [
-    {
-      id: `seed-${today}-1`,
-      amountMl: 250,
-      effectiveMl: 238,
-      drinkId: 'infusion',
-      label: 'Tisana al limone',
-      timestamp: t1
-    },
-    {
-      id: `seed-${today}-2`,
-      amountMl: 500,
-      effectiveMl: 500,
-      drinkId: 'water',
-      label: 'Bottiglia fresca',
-      timestamp: t2
-    },
-    {
-      id: `seed-${today}-3`,
-      amountMl: 500,
-      effectiveMl: 500,
-      drinkId: 'water',
-      label: 'Bottiglia grande',
-      timestamp: t3
-    }
-  ];
-
-  return history;
-}
-
-function getDefaultState() {
-  return {
-    profile: {
-      name: 'Marco',
-      weightKg: 68,
-      activity: 'moderate'
-    },
-    settings: {
-      goalMl: 2200,
-      unit: 'ml',
-      mascot: 'drop',
-      selectedDrink: 'water',
-      smartReminders: true,
-      wakeTime: '07:30',
-      sleepTime: '23:00',
-      intervalMinutes: 90,
-      soundEnabled: true
-    },
-    history: {},
-    lastSavedAt: Date.now()
-  };
-}
-
-export function loadState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const initial = getDefaultState();
-      saveState(initial);
-      return initial;
-    }
-    const parsed = JSON.parse(raw);
-    const defaults = getDefaultState();
-    const merged = {
-      ...defaults,
-      ...parsed,
-      profile: { ...defaults.profile, ...(parsed.profile || {}) },
-      settings: { ...defaults.settings, ...(parsed.settings || {}) },
-      history: parsed.history || defaults.history
-    };
-    if (!EVOLUTION_LEVELS.some((l) => l.id === merged.settings.mascot)) {
-      merged.settings.mascot = 'drop';
-    }
-    return merged;
-  } catch {
-    return getDefaultState();
-  }
-}
-
-export function saveState(state) {
-  state.lastSavedAt = Date.now();
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Ignore quota errors
-  }
-}
-
-export function resetState() {
-  const fresh = getDefaultState();
-  saveState(fresh);
-  return fresh;
+export function getLevelMeta(levelNum) {
+  return EVOLUTION_LEVELS.find((l) => l.level === Number(levelNum)) || EVOLUTION_LEVELS[0];
 }
 
 export function formatVolume(ml, unit = 'ml', includeUnit = true) {
@@ -222,96 +85,148 @@ export function formatVolume(ml, unit = 'ml', includeUnit = true) {
   return includeUnit ? `${text} ml` : text;
 }
 
+export function getDayEntry(state, key = dateKey()) {
+  return state.logs[key] || { totalMl: 0, sips: [] };
+}
+
 export function getDayLogs(state, key = dateKey()) {
-  return state.history[key] || [];
+  return getDayEntry(state, key).sips || [];
 }
 
 export function getDayTotalMl(state, key = dateKey()) {
-  return getDayLogs(state, key).reduce((sum, item) => sum + (item.effectiveMl ?? item.amountMl), 0);
+  const entry = getDayEntry(state, key);
+  if (typeof entry.totalMl === 'number') return entry.totalMl;
+  return (entry.sips || []).reduce((sum, item) => sum + (item.effectiveMl ?? item.amountMl), 0);
 }
 
+/**
+ * Controlla se è scattata la mezzanotte rispetto all'ultimo giorno attivo.
+ * Il giorno precedente rimane salvato in state.logs[ieri], mentre Oggi riparte da 0 ml.
+ */
+export function syncDayRollover(state) {
+  const today = dateKey();
+  if (state.lastActiveDate && state.lastActiveDate !== today) {
+    if (!state.logs[state.lastActiveDate]) {
+      state.logs[state.lastActiveDate] = { totalMl: 0, sips: [] };
+    }
+    state.lastActiveDate = today;
+    saveData(state);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Calcola i completedDays (anche non consecutivi) in cui totalMl >= dailyGoal
+ * e aggiorna unlockedLevel / selectedMascot se si raggiunge un nuovo traguardo.
+ */
 export function getProgressionStats(state) {
-  const goal = state.settings.goalMl;
-  let totalRawMl = 0;
-  let totalXpMl = 0;
+  const goal = state.dailyGoal;
   let completedDays = 0;
 
-  for (const key of Object.keys(state.history || {})) {
-    const dayMl = getDayTotalMl(state, key);
-    totalRawMl += dayMl;
-    if (dayMl >= goal) {
+  for (const key of Object.keys(state.logs || {})) {
+    const total = getDayTotalMl(state, key);
+    if (total >= goal) {
       completedDays += 1;
-      totalXpMl += dayMl * 1.2; // +20% bonus chiusura obiettivo al 100%
-    } else {
-      totalXpMl += dayMl;
     }
   }
 
-  const totalXpL = Math.round((totalXpMl / 1000) * 10) / 10;
-  const totalRawL = Math.round((totalRawMl / 1000) * 10) / 10;
+  let computedLevel = 0;
+  for (const lvl of EVOLUTION_LEVELS) {
+    if (completedDays >= lvl.daysRequired) {
+      computedLevel = lvl.level;
+    }
+  }
 
-  const unlockedLevels = EVOLUTION_LEVELS.filter(
-    (lvl) => totalXpL >= lvl.xpTargetL || completedDays >= lvl.daysTarget
-  );
-  const highestLevel = unlockedLevels[unlockedLevels.length - 1] || EVOLUTION_LEVELS[0];
-  const nextLevel = EVOLUTION_LEVELS.find((lvl) => lvl.level === highestLevel.level + 1) || null;
+  const unlockedLevel = Math.max(state.unlockedLevel || 0, computedLevel);
+  const currentUnlockedMeta = getLevelMeta(unlockedLevel);
+  const nextLevel = EVOLUTION_LEVELS.find((l) => l.level === unlockedLevel + 1) || null;
 
   let progressToNextPct = 100;
   if (nextLevel) {
-    const prevXp = highestLevel.xpTargetL;
-    const span = Math.max(0.1, nextLevel.xpTargetL - prevXp);
-    const xpPct = Math.min(100, Math.max(0, ((totalXpL - prevXp) / span) * 100));
-    const daysSpan = Math.max(1, nextLevel.daysTarget - highestLevel.daysTarget);
-    const dayPct = Math.min(100, Math.max(0, ((completedDays - highestLevel.daysTarget) / daysSpan) * 100));
-    progressToNextPct = Math.round(Math.max(xpPct, dayPct));
+    const prevReq = currentUnlockedMeta.daysRequired;
+    const span = Math.max(1, nextLevel.daysRequired - prevReq);
+    progressToNextPct = Math.min(100, Math.max(0, Math.round(((completedDays - prevReq) / span) * 100)));
   }
 
   return {
-    totalXpL,
-    totalRawL,
     completedDays,
-    highestLevel,
+    unlockedLevel,
+    currentUnlockedMeta,
     nextLevel,
-    progressToNextPct,
-    unlockedIds: new Set(unlockedLevels.map((l) => l.id))
+    progressToNextPct
+  };
+}
+
+export function syncLevelUnlocks(state) {
+  const prevLevel = state.unlockedLevel || 0;
+  const stats = getProgressionStats(state);
+  if (stats.unlockedLevel > prevLevel) {
+    state.unlockedLevel = stats.unlockedLevel;
+    state.selectedMascot = stats.unlockedLevel;
+    saveData(state);
+    return {
+      leveledUp: true,
+      newLevel: getLevelMeta(stats.unlockedLevel),
+      stats
+    };
+  }
+  return {
+    leveledUp: false,
+    newLevel: null,
+    stats
   };
 }
 
 export function addDrinkLog(state, { amountMl, label, drinkId }) {
+  syncDayRollover(state);
   const key = dateKey();
   const drink = getDrinkMeta(drinkId || state.settings.selectedDrink);
   const effectiveMl = Math.round(amountMl * drink.factor);
-  const entry = {
-    id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+  const now = Date.now();
+  const timeStr = new Date(now).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+
+  const sip = {
+    id: `log-${now}-${Math.random().toString(36).slice(2, 6)}`,
     amountMl,
     effectiveMl,
     drinkId: drink.id,
     label: label || drink.label,
-    timestamp: Date.now()
+    time: timeStr,
+    timestamp: now
   };
-  if (!state.history[key]) {
-    state.history[key] = [];
+
+  if (!state.logs[key]) {
+    state.logs[key] = { totalMl: 0, sips: [] };
   }
-  state.history[key].push(entry);
-  saveState(state);
-  return entry;
+  state.logs[key].sips.push(sip);
+  state.logs[key].totalMl = state.logs[key].sips.reduce(
+    (sum, s) => sum + (s.effectiveMl ?? s.amountMl),
+    0
+  );
+
+  saveData(state);
+  return sip;
 }
 
 export function undoLastLog(state) {
   const key = dateKey();
-  const logs = state.history[key] || [];
-  if (logs.length === 0) return null;
-  const removed = logs.pop();
-  saveState(state);
+  const day = state.logs[key];
+  if (!day || !day.sips || day.sips.length === 0) return null;
+  const removed = day.sips.pop();
+  day.totalMl = day.sips.reduce((sum, s) => sum + (s.effectiveMl ?? s.amountMl), 0);
+  saveData(state);
   return removed;
 }
 
 export function removeLogById(state, id, key = dateKey()) {
-  const logs = state.history[key] || [];
-  const idx = logs.findIndex((item) => item.id === id);
+  const day = state.logs[key];
+  if (!day || !day.sips) return null;
+  const idx = day.sips.findIndex((item) => item.id === id);
   if (idx === -1) return null;
-  const [removed] = logs.splice(idx, 1);
-  saveState(state);
+  const [removed] = day.sips.splice(idx, 1);
+  day.totalMl = day.sips.reduce((sum, s) => sum + (s.effectiveMl ?? s.amountMl), 0);
+  saveData(state);
   return removed;
 }
 
@@ -330,7 +245,7 @@ export function getLast7Days(state) {
       dayShort: weekdays[d.getDay()],
       dateLabel: d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }),
       totalMl,
-      reached: totalMl >= state.settings.goalMl,
+      reached: totalMl >= state.dailyGoal,
       isToday: i === 0
     });
   }
@@ -338,14 +253,14 @@ export function getLast7Days(state) {
 }
 
 export function calculateStreak(state) {
-  const goal = state.settings.goalMl;
+  const goal = state.dailyGoal;
   let streak = 0;
   const today = new Date();
 
   const todayReached = getDayTotalMl(state, dateKey(today)) >= goal;
   const startOffset = todayReached ? 0 : 1;
 
-  for (let i = startOffset; i < 60; i++) {
+  for (let i = startOffset; i < 90; i++) {
     const d = new Date(today);
     d.setDate(today.getDate() - i);
     const total = getDayTotalMl(state, dateKey(d));

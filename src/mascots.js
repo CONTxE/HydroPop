@@ -167,7 +167,25 @@ function getContainerConfig(mascotId) {
   }
 }
 
-export function renderMascotSVG(mascotId, percent, size = 'hero') {
+/**
+ * Mappatura livelli -> forme segnaposto SVG animate.
+ * Per sostituire un livello (1..5) con un'immagine personalizzata,
+ * puoi aggiornare il case corrispondente in getContainerConfig() o restituire un <img> con clip-path.
+ */
+const LEVEL_TO_MASCOT_KEY = {
+  0: 'drop',
+  1: 'dispenser',
+  2: 'fishbowl',
+  3: 'pool',
+  4: 'aqueduct',
+  5: 'earth'
+};
+
+export function renderMascotSVG(mascotOrLevel, percent, size = 'hero') {
+  const mascotId =
+    typeof mascotOrLevel === 'number'
+      ? LEVEL_TO_MASCOT_KEY[mascotOrLevel] || 'drop'
+      : LEVEL_TO_MASCOT_KEY[Number(mascotOrLevel)] || mascotOrLevel || 'drop';
   const clamped = Math.max(0, Math.min(100, percent));
   const cfg = getContainerConfig(mascotId);
   const span = cfg.bottomY - cfg.topY;

@@ -5,23 +5,31 @@ import {
   calculateSmartGoal,
   calculateStreak,
   dateKey,
+  exportBackupJson,
   formatRelativeTime,
   formatVolume,
   getDayLogs,
   getDayTotalMl,
   getDrinkMeta,
   getLast7Days,
+  getLevelMeta,
   getProgressionStats,
-  loadState,
+  importBackupJson,
+  loadData,
   removeLogById,
-  resetState,
-  saveState,
+  resetData,
+  saveData,
+  syncDayRollover,
+  syncLevelUnlocks,
   undoLastLog
 } from './state.js';
 import { playBloop, playGoalCelebration } from './audio.js';
 import { renderMascotSVG } from './mascots.js';
 
-let state = loadState();
+let state = loadData();
+syncDayRollover(state);
+syncLevelUnlocks(state);
+
 let currentTab = 'oggi';
 let selectedHistoryDayKey = dateKey();
 let deferredInstallPrompt = null;
@@ -38,7 +46,7 @@ function showToast(message) {
   toastEl.textContent = message;
   toastEl.classList.add('is-visible');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 2300);
+  toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 2400);
 }
 
 function escapeHtml(str) {
@@ -99,9 +107,32 @@ function setTab(tab) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function openLevelUnlockModal(levelMeta) {
+  openModal(
+    `
+    <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:0.75rem;padding:0.5rem 0;">
+      <span class="eyebrow eyebrow--primary">Nuovo traguardo sbloccato!</span>
+      <h3 class="headline-lg">Livello ${levelMeta.level}: ${escapeHtml(levelMeta.name)}</h3>
+      <div class="mascot-stage" style="height:190px;">
+        <div class="mascot-shadow"></div>
+        ${renderMascotSVG(levelMeta.level, 100, 'hero')}
+      </div>
+      <p class="muted-sm" style="margin:0;font-size:13.5px;line-height:20px;">
+        Complimenti! Hai raggiunto <strong>${levelMeta.daysRequired} giorni</strong> al 100% del tuo obiettivo. La nuova mascotte è già attiva nella schermata Oggi!
+      </p>
+      <button type="button" class="btn-primary" id="btn-unlock-ok" style="width:100%;margin-top:0.4rem;">
+        Fantastico! ✨
+      </button>
+    </div>
+    `,
+    (sheet) => {
+      sheet.querySelector('#btn-unlock-ok').addEventListener('click', closeModal);
+    }
+  );
+}
+
 function handleAddWater(amountMl, presetLabel) {
   const prevTotal = getDayTotalMl(state);
-  const prevProg = getProgressionStats(state);
   const drink = getDrinkMeta(state.settings.selectedDrink);
   const entry = addDrinkLog(state, {
     amountMl,
@@ -110,12 +141,11 @@ function handleAddWater(amountMl, presetLabel) {
   });
 
   const newTotal = getDayTotalMl(state);
-  const newProg = getProgressionStats(state);
-  const goal = state.settings.goalMl;
-  const leveledUp = newProg.highestLevel.level > prevProg.highestLevel.level;
+  const goal = state.dailyGoal;
+  const unlockResult = syncLevelUnlocks(state);
 
   if (state.settings.soundEnabled) {
-    if (leveledUp || (prevTotal < goal && newTotal >= goal)) {
+    if (unlockResult.leveledUp || (prevTotal < goal && newTotal >= goal)) {
       playGoalCelebration();
     } else {
       playBloop();
@@ -131,10 +161,10 @@ function handleAddWater(amountMl, presetLabel) {
   }
 
   const addedText = formatVolume(entry.effectiveMl, state.settings.unit);
-  if (leveledUp) {
-    showToast(`🏆 Livello ${newProg.highestLevel.level} sbloccato: ${newProg.highestLevel.name}!`);
+  if (unlockResult.leveledUp) {
+    openLevelUnlockModal(unlockResult.newLevel);
   } else if (prevTotal < goal && newTotal >= goal) {
-    showToast(`🎉 Obiettivo 100% raggiunto! +20% XP bonus (+${addedText})`);
+    showToast(`🎉 Obiettivo 100% completato oggi! (+${addedText})`);
   } else {
     showToast(`+${addedText} di ${drink.label} aggiunti 💧`);
   }
@@ -143,7 +173,7 @@ function handleAddWater(amountMl, presetLabel) {
 /* ==================== VIEW 1: OGGI ==================== */
 function renderOggi() {
   const unit = state.settings.unit;
-  const goalMl = state.settings.goalMl;
+  const goalMl = state.dailyGoal;
   const todayLogs = getDayLogs(state);
   const totalMl = getDayTotalMl(state);
   const percent = Math.round((totalMl / goalMl) * 100);
@@ -152,7 +182,11 @@ function renderOggi() {
   const lastLog = todayLogs[todayLogs.length - 1] || null;
   const selectedDrink = getDrinkMeta(state.settings.selectedDrink);
   const prog = getProgressionStats(state);
-  const activeLvl = EVOLUTION_LEVELS.find((l) => l.id === state.settings.mascot) || EVOLUTION_LEVELS[0];
+  const activeLvl = getLevelMeta(state.selectedMascot);
+
+  const levelProgressText = prog.nextLevel
+    ? `Livello ${prog.unlockedLevel} • ${prog.completedDays}/${prog.nextLevel.daysRequired} giorni per ${prog.nextLevel.shortName}`
+    : `Livello ${prog.unlockedLevel} • Tutti i livelli sbloccati! 🌍`;
 
   const messageHtml =
     remainingMl === 0
@@ -192,7 +226,7 @@ function renderOggi() {
 
         <div class="mascot-stage" id="mascot-stage">
           <div class="mascot-shadow"></div>
-          ${renderMascotSVG(state.settings.mascot, percent, 'hero')}
+          ${renderMascotSVG(state.selectedMascot, percent, 'hero')}
         </div>
 
         <div class="hero-metrics">
@@ -206,6 +240,17 @@ function renderOggi() {
           </div>
           <p class="hero-message">${messageHtml}</p>
         </div>
+
+        <!-- Barra discreta progresso livello nella card principale -->
+        <button type="button" class="xp-card" id="btn-xp-evolution" style="margin-top:0.95rem;padding:0.65rem 0.85rem;gap:0.35rem;">
+          <div class="xp-card__top">
+            <span class="muted-sm" style="font-weight:700;color:var(--on-surface-variant);">${levelProgressText}</span>
+            <span class="eyebrow eyebrow--primary">${prog.progressToNextPct}%</span>
+          </div>
+          <div class="xp-bar-track" style="height:6px;">
+            <div class="xp-bar-fill" style="width:${prog.progressToNextPct}%"></div>
+          </div>
+        </button>
       </section>
 
       <!-- KPI Rapidi -->
@@ -229,29 +274,6 @@ function renderOggi() {
           </div>
         </div>
       </section>
-
-      <!-- Barra Evoluzione XP -->
-      <button type="button" class="xp-card" id="btn-xp-evolution">
-        <div class="xp-card__top">
-          <span class="eyebrow eyebrow--primary">
-            ${
-              prog.nextLevel
-                ? `Prossimo sblocco: Lv. ${prog.nextLevel.level} • ${prog.nextLevel.name}`
-                : 'Tutti i 6 livelli sbloccati! 🌍'
-            }
-          </span>
-          <span style="font-size:12px;font-weight:800;color:var(--primary);">
-            ${prog.nextLevel ? `${prog.totalXpL} / ${prog.nextLevel.xpTargetL} L XP` : `${prog.totalXpL} L XP`}
-          </span>
-        </div>
-        <div class="xp-bar-track">
-          <div class="xp-bar-fill" style="width:${prog.progressToNextPct}%"></div>
-        </div>
-        <div class="xp-card__top">
-          <span class="muted-sm">${prog.completedDays} giorni al 100% • +20% bonus XP</span>
-          <span class="muted-sm" style="color:var(--primary);font-weight:700;">Sblocca forme →</span>
-        </div>
-      </button>
 
       <!-- Aggiungi Bevanda -->
       <section style="display:flex;flex-direction:column;gap:0.7rem;" aria-label="Aggiungi bevanda">
@@ -311,7 +333,7 @@ function renderOggi() {
   mainEl.querySelectorAll('[data-drink-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.settings.selectedDrink = btn.dataset.drinkId;
-      saveState(state);
+      saveData(state);
       render();
     });
   });
@@ -372,10 +394,10 @@ function openCustomAmountModal() {
 
 function renderEvolutionCardsHtml(prog) {
   return EVOLUTION_LEVELS.map((lvl) => {
-    const unlocked = prog.unlockedIds.has(lvl.id);
-    const selected = state.settings.mascot === lvl.id;
+    const unlocked = lvl.level <= prog.unlockedLevel;
+    const selected = state.selectedMascot === lvl.level;
     return `
-      <button type="button" class="mascot-card ${selected ? 'is-selected' : ''} ${!unlocked ? 'is-locked' : ''}" data-mascot="${lvl.id}" data-unlocked="${unlocked}">
+      <button type="button" class="mascot-card ${selected ? 'is-selected' : ''} ${!unlocked ? 'is-locked' : ''}" data-mascot-level="${lvl.level}" data-unlocked="${unlocked}">
         <span class="mascot-card__lvl">Lv. ${lvl.level}</span>
         ${
           selected
@@ -385,7 +407,7 @@ function renderEvolutionCardsHtml(prog) {
               : ''
         }
         <div class="mascot-card__preview">
-          ${renderMascotSVG(lvl.id, unlocked ? 68 : 40, 'thumb')}
+          ${renderMascotSVG(lvl.level, unlocked ? 68 : 40, 'thumb')}
         </div>
         <span class="mascot-card__name">${lvl.name}</span>
         <span class="muted-sm">${unlocked ? (selected ? 'In uso nella Home' : 'Sbloccato • Tocca') : lvl.hint}</span>
@@ -399,11 +421,11 @@ function openEvolutionModal() {
   openModal(
     `
     <div style="display:flex;align-items:center;justify-content:space-between;">
-      <h3 class="headline-md">Evoluzione Contenitore</h3>
-      <span class="eyebrow eyebrow--primary">${prog.totalXpL} L XP</span>
+      <h3 class="headline-md">Galleria Livelli</h3>
+      <span class="eyebrow eyebrow--primary">${prog.completedDays} giorni al 100%</span>
     </div>
     <p class="muted-sm" style="margin:0;">
-      Ogni sorso fa salire i tuoi Litri XP. Raggiungi il 100% giornaliero per ottenere <strong>+20% XP bonus</strong>!
+      Completa il tuo obiettivo giornaliero per sbloccare tutte e 6 le forme. Tocca una forma sbloccata per usarla nella schermata Oggi.
     </p>
     <div class="mascot-grid" style="max-height:56vh;overflow-y:auto;padding:2px;">
       ${renderEvolutionCardsHtml(prog)}
@@ -414,20 +436,20 @@ function openEvolutionModal() {
   `,
     (sheet) => {
       sheet.querySelector('#modal-close-evo').addEventListener('click', closeModal);
-      sheet.querySelectorAll('[data-mascot]').forEach((btn) => {
+      sheet.querySelectorAll('[data-mascot-level]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const id = btn.dataset.mascot;
+          const lvlNum = Number(btn.dataset.mascotLevel);
           const unlocked = btn.dataset.unlocked === 'true';
-          const lvl = EVOLUTION_LEVELS.find((l) => l.id === id);
+          const lvl = getLevelMeta(lvlNum);
           if (!unlocked) {
-            showToast(`🔒 Sblocca con ${lvl?.hint}`);
+            showToast(`🔒 Sblocca con ${lvl.hint}`);
             return;
           }
-          state.settings.mascot = id;
-          saveState(state);
+          state.selectedMascot = lvlNum;
+          saveData(state);
           closeModal();
           render();
-          showToast(`Forma "${lvl?.name}" attivata! ✨`);
+          showToast(`Mascotte "${lvl.name}" selezionata ✨`);
         });
       });
     }
@@ -437,9 +459,10 @@ function openEvolutionModal() {
 /* ==================== VIEW 2: STORICO ==================== */
 function renderStorico() {
   const unit = state.settings.unit;
-  const goalMl = state.settings.goalMl;
+  const goalMl = state.dailyGoal;
   const days = getLast7Days(state);
   const streak = calculateStreak(state);
+  const prog = getProgressionStats(state);
 
   if (!days.some((d) => d.key === selectedHistoryDayKey)) {
     selectedHistoryDayKey = dateKey();
@@ -477,10 +500,12 @@ function renderStorico() {
               <span class="muted-sm">${streak === 1 ? 'consecutivo!' : 'consecutivi!'}</span>
             </div>
             <p class="streak-sub">${
-              streak >= 3 ? 'Sei inarrestabile! Mantieni il ritmo 💧' : 'Costruisci la tua serie giorno dopo giorno ✨'
+              prog.completedDays > 0
+                ? `${prog.completedDays} giorni totali completati al 100% 💧`
+                : 'Completa il tuo primo obiettivo giornaliero ✨'
             }</p>
           </div>
-          <span class="record-badge">Record</span>
+          <span class="record-badge">Lv. ${prog.unlockedLevel}</span>
         </div>
       </section>
 
@@ -591,7 +616,7 @@ function renderStorico() {
                           </div>
                           <div style="min-width:0;">
                             <div class="log-item__title">${escapeHtml(item.label)}</div>
-                            <div class="muted-sm">Ore ${formatTime(item.timestamp)} • ${dMeta.detail}</div>
+                            <div class="muted-sm">Ore ${item.time || formatTime(item.timestamp)} • ${dMeta.detail}</div>
                           </div>
                         </div>
                         <div class="log-item__right">
@@ -632,14 +657,13 @@ function renderStorico() {
 function renderImpostazioni() {
   const { settings, profile } = state;
   const unit = settings.unit;
-  const glassesApprox = Math.max(1, Math.round(settings.goalMl / 250));
+  const glassesApprox = Math.max(1, Math.round(state.dailyGoal / 250));
   const activityLabels = {
     light: 'Attività leggera',
     moderate: 'Attività moderata',
     active: 'Attività intensa'
   };
   const prog = getProgressionStats(state);
-  const level = prog.highestLevel.level;
 
   mainEl.innerHTML = `
     <div class="view-fade" style="display:flex;flex-direction:column;gap:1.4rem;">
@@ -654,7 +678,7 @@ function renderImpostazioni() {
           </div>
           <div>
             <div style="font-size:17px;font-weight:700;">Ciao, ${escapeHtml(profile.name)}! ✨</div>
-            <div class="muted-sm">Profilo Idrico Naturale • Livello ${level}</div>
+            <div class="muted-sm">Livello ${prog.unlockedLevel} • ${prog.completedDays} giorni al 100%</div>
           </div>
         </div>
         <button type="button" class="icon-circle-btn" id="btn-edit-profile" aria-label="Modifica profilo">
@@ -681,7 +705,7 @@ function renderImpostazioni() {
               </button>
               <div>
                 <div style="display:flex;align-items:baseline;justify-content:center;gap:4px;">
-                  <span class="hero-current" id="settings-goal-val" style="font-size:32px;">${formatVolume(settings.goalMl, unit, false)}</span>
+                  <span class="hero-current" id="settings-goal-val" style="font-size:32px;">${formatVolume(state.dailyGoal, unit, false)}</span>
                   <span style="font-size:16px;font-weight:700;color:var(--primary);">${unit === 'oz' ? 'fl oz' : 'ml'}</span>
                 </div>
                 <span class="muted-sm">circa ${glassesApprox} bicchieri d'acqua</span>
@@ -690,7 +714,7 @@ function renderImpostazioni() {
                 <span class="material-symbols-outlined">add</span>
               </button>
             </div>
-            <input id="settings-goal-range" class="goal-range" type="range" min="1200" max="3600" step="50" value="${settings.goalMl}" aria-label="Regola obiettivo giornaliero" />
+            <input id="settings-goal-range" class="goal-range" type="range" min="1200" max="3600" step="50" value="${state.dailyGoal}" aria-label="Regola obiettivo giornaliero" />
           </div>
 
           <button type="button" class="callout-row" id="btn-smart-calc">
@@ -801,17 +825,17 @@ function renderImpostazioni() {
         </div>
       </section>
 
-      <!-- SEZIONE 3: EVOLUZIONE CONTENITORE (LIVELLI 0-5) -->
+      <!-- SEZIONE 3: GALLERIA LIVELLI E MASCOTTE -->
       <section class="settings-section">
         <div class="settings-section__head">
           <div class="settings-section__title">
             <span class="material-symbols-outlined icon-filled" style="color:var(--tertiary);font-size:20px">auto_awesome</span>
-            <h2 class="section-heading">Evoluzione Contenitore</h2>
+            <h2 class="section-heading">Galleria Livelli (0–5)</h2>
           </div>
-          <span class="eyebrow eyebrow--primary">${prog.totalXpL} L XP</span>
+          <span class="eyebrow eyebrow--primary">${prog.completedDays} giorni al 100%</span>
         </div>
         <p class="muted-sm" style="margin:0 4px;">
-          Sblocca nuove forme con i giorni al 100% o accumulando Litri XP (+20% bonus ogni volta che chiudi l'obiettivo).
+          Sblocca nuove forme raggiungendo il 100% del tuo obiettivo giornaliero (anche in giorni non consecutivi).
         </p>
 
         <div class="xp-card" style="cursor:default;">
@@ -820,17 +844,16 @@ function renderImpostazioni() {
               ${
                 prog.nextLevel
                   ? `Prossimo: Lv. ${prog.nextLevel.level} • ${prog.nextLevel.name}`
-                  : 'Collezione completata! 🌍'
+                  : 'Tutti i 6 livelli sbloccati! 🌍'
               }
             </span>
             <span style="font-size:12px;font-weight:800;color:var(--primary);">
-              ${prog.nextLevel ? `${prog.totalXpL} / ${prog.nextLevel.xpTargetL} L XP` : `${prog.totalXpL} L XP`}
+              ${prog.nextLevel ? `${prog.completedDays} / ${prog.nextLevel.daysRequired} giorni` : `${prog.completedDays} giorni`}
             </span>
           </div>
           <div class="xp-bar-track">
             <div class="xp-bar-fill" style="width:${prog.progressToNextPct}%"></div>
           </div>
-          <span class="muted-sm">${prog.completedDays} giorni completati al 100% • ${prog.totalRawL} L bevuti totali</span>
         </div>
 
         <div class="mascot-grid">
@@ -838,12 +861,12 @@ function renderImpostazioni() {
         </div>
       </section>
 
-      <!-- SEZIONE 4: PREFERENZE GENERALI -->
+      <!-- SEZIONE 4: PREFERENZE GENERALI & BACKUP -->
       <section class="settings-section">
         <div class="settings-section__head">
           <div class="settings-section__title">
             <span class="material-symbols-outlined" style="color:var(--outline);font-size:20px">tune</span>
-            <h2 class="section-heading">Preferenze Generali</h2>
+            <h2 class="section-heading">Preferenze e Backup</h2>
           </div>
         </div>
 
@@ -870,14 +893,41 @@ function renderImpostazioni() {
             </label>
           </div>
 
+          <button type="button" class="callout-row" id="btn-export-backup" style="background:var(--surface-container-low);">
+            <div class="callout-row__left">
+              <div class="callout-badge" style="background:var(--primary-fixed);color:var(--on-primary-fixed);">
+                <span class="material-symbols-outlined" style="font-size:19px">download</span>
+              </div>
+              <div>
+                <div style="font-size:14px;font-weight:700;">Esporta Backup (JSON)</div>
+                <div class="muted-sm">Salva storico, livelli e preferenze</div>
+              </div>
+            </div>
+            <span class="material-symbols-outlined" style="color:var(--outline)">chevron_right</span>
+          </button>
+
+          <button type="button" class="callout-row" id="btn-import-backup" style="background:var(--surface-container-low);">
+            <div class="callout-row__left">
+              <div class="callout-badge" style="background:var(--tertiary-fixed);color:var(--on-tertiary-fixed);">
+                <span class="material-symbols-outlined" style="font-size:19px">upload_file</span>
+              </div>
+              <div>
+                <div style="font-size:14px;font-weight:700;">Importa Backup (JSON)</div>
+                <div class="muted-sm">Ripristina i progressi da un file salvato</div>
+              </div>
+            </div>
+            <span class="material-symbols-outlined" style="color:var(--outline)">chevron_right</span>
+          </button>
+          <input type="file" id="input-import-file" accept="application/json,.json" hidden />
+
           <button type="button" class="callout-row" id="btn-reset-demo" style="background:var(--surface-container-low);">
             <div class="callout-row__left">
               <div class="callout-badge" style="background:var(--error-container);color:var(--error);">
                 <span class="material-symbols-outlined" style="font-size:19px">restart_alt</span>
               </div>
               <div>
-                <div style="font-size:14px;font-weight:700;">Ripristina dati iniziali</div>
-                <div class="muted-sm">Ultimo salvataggio locale: ${formatTime(state.lastSavedAt)}</div>
+                <div style="font-size:14px;font-weight:700;">Azzera tutti i dati</div>
+                <div class="muted-sm">Ultimo salvataggio: ${formatTime(state.lastSavedAt)}</div>
               </div>
             </div>
             <span class="material-symbols-outlined" style="color:var(--outline)">chevron_right</span>
@@ -888,7 +938,7 @@ function renderImpostazioni() {
       <footer class="app-footer">
         <div class="footer-version">
           <span class="material-symbols-outlined" style="font-size:15px">bubble_chart</span>
-          <span>HydroPop PWA v1.0 • WaterFlow</span>
+          <span>HydroPop PWA v1.2 • WaterFlow</span>
         </div>
         <span class="muted-sm">Rimani idratato e splendi ogni giorno 💧</span>
       </footer>
@@ -897,20 +947,24 @@ function renderImpostazioni() {
 
   const updateGoal = (nextMl) => {
     const clamped = Math.min(3600, Math.max(1200, Math.round(nextMl / 50) * 50));
-    state.settings.goalMl = clamped;
-    saveState(state);
+    state.dailyGoal = clamped;
+    saveData(state);
+    syncLevelUnlocks(state);
     render();
   };
 
-  mainEl.querySelector('#btn-goal-dec')?.addEventListener('click', () => updateGoal(settings.goalMl - 100));
-  mainEl.querySelector('#btn-goal-inc')?.addEventListener('click', () => updateGoal(settings.goalMl + 100));
+  mainEl.querySelector('#btn-goal-dec')?.addEventListener('click', () => updateGoal(state.dailyGoal - 100));
+  mainEl.querySelector('#btn-goal-inc')?.addEventListener('click', () => updateGoal(state.dailyGoal + 100));
   mainEl.querySelector('#settings-goal-range')?.addEventListener('input', (e) => {
-    state.settings.goalMl = Number(e.target.value);
-    saveState(state);
+    state.dailyGoal = Number(e.target.value);
+    saveData(state);
     const valEl = mainEl.querySelector('#settings-goal-val');
-    if (valEl) valEl.textContent = formatVolume(state.settings.goalMl, state.settings.unit, false);
+    if (valEl) valEl.textContent = formatVolume(state.dailyGoal, state.settings.unit, false);
   });
-  mainEl.querySelector('#settings-goal-range')?.addEventListener('change', () => render());
+  mainEl.querySelector('#settings-goal-range')?.addEventListener('change', () => {
+    syncLevelUnlocks(state);
+    render();
+  });
 
   mainEl.querySelector('#btn-edit-profile')?.addEventListener('click', openProfileModal);
   mainEl.querySelector('#btn-smart-calc')?.addEventListener('click', openLifestyleModal);
@@ -918,7 +972,7 @@ function renderImpostazioni() {
   mainEl.querySelector('#toggle-reminders')?.addEventListener('change', async (e) => {
     const enabled = e.target.checked;
     state.settings.smartReminders = enabled;
-    saveState(state);
+    saveData(state);
     if (enabled && 'Notification' in window && Notification.permission === 'default') {
       const perm = await Notification.requestPermission().catch(() => 'denied');
       showToast(perm === 'granted' ? 'Promemoria attivati! 🔔' : 'Promemoria salvati (notifiche browser disattivate)');
@@ -929,17 +983,17 @@ function renderImpostazioni() {
 
   mainEl.querySelector('#input-wake')?.addEventListener('change', (e) => {
     state.settings.wakeTime = e.target.value;
-    saveState(state);
+    saveData(state);
   });
   mainEl.querySelector('#input-sleep')?.addEventListener('change', (e) => {
     state.settings.sleepTime = e.target.value;
-    saveState(state);
+    saveData(state);
   });
 
   mainEl.querySelectorAll('[data-interval]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.settings.intervalMinutes = Number(btn.dataset.interval);
-      saveState(state);
+      saveData(state);
       render();
       showToast(`Intervallo aggiornato: ogni ${state.settings.intervalMinutes} min`);
     });
@@ -950,26 +1004,26 @@ function renderImpostazioni() {
     showToast('Bloop! 💧');
   });
 
-  mainEl.querySelectorAll('[data-mascot]').forEach((btn) => {
+  mainEl.querySelectorAll('[data-mascot-level]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const id = btn.dataset.mascot;
+      const lvlNum = Number(btn.dataset.mascotLevel);
       const unlocked = btn.dataset.unlocked === 'true';
-      const chosen = EVOLUTION_LEVELS.find((l) => l.id === id);
+      const chosen = getLevelMeta(lvlNum);
       if (!unlocked) {
-        showToast(`🔒 Sblocca con ${chosen?.hint}`);
+        showToast(`🔒 Sblocca con ${chosen.hint}`);
         return;
       }
-      state.settings.mascot = id;
-      saveState(state);
+      state.selectedMascot = lvlNum;
+      saveData(state);
       render();
-      showToast(`Forma "${chosen?.name}" selezionata ✨`);
+      showToast(`Mascotte "${chosen.name}" selezionata ✨`);
     });
   });
 
   mainEl.querySelectorAll('[data-unit]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.settings.unit = btn.dataset.unit;
-      saveState(state);
+      saveData(state);
       render();
       showToast(`Unità cambiata in ${state.settings.unit === 'oz' ? 'fl oz' : 'ml'}`);
     });
@@ -977,13 +1031,65 @@ function renderImpostazioni() {
 
   mainEl.querySelector('#toggle-sound')?.addEventListener('change', (e) => {
     state.settings.soundEnabled = e.target.checked;
-    saveState(state);
+    saveData(state);
+  });
+
+  mainEl.querySelector('#btn-export-backup')?.addEventListener('click', () => {
+    const json = exportBackupJson(state);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `hydropop-backup-${dateKey()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('Backup JSON esportato! 💾');
+  });
+
+  const fileInput = mainEl.querySelector('#input-import-file');
+  mainEl.querySelector('#btn-import-backup')?.addEventListener('click', () => {
+    fileInput?.click();
+  });
+
+  fileInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      state = importBackupJson(text);
+      syncDayRollover(state);
+      syncLevelUnlocks(state);
+      render();
+      showToast('Backup importato con successo! ✅');
+    } catch (err) {
+      showToast(err?.message || 'Errore nella lettura del file JSON');
+    } finally {
+      fileInput.value = '';
+    }
   });
 
   mainEl.querySelector('#btn-reset-demo')?.addEventListener('click', () => {
-    state = resetState();
-    render();
-    showToast('Dati iniziali ripristinati');
+    openModal(
+      `
+      <h3 class="headline-md">Azzerare tutti i dati?</h3>
+      <p class="muted-sm" style="margin:0;">Cancellerai lo storico e ripartirai da 0 ml e Livello 0. Puoi prima esportare un backup JSON.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="m-cancel-reset">Annulla</button>
+        <button type="button" class="btn-primary" id="m-confirm-reset" style="background:var(--error);">Azzera</button>
+      </div>
+      `,
+      (sheet) => {
+        sheet.querySelector('#m-cancel-reset').addEventListener('click', closeModal);
+        sheet.querySelector('#m-confirm-reset').addEventListener('click', () => {
+          state = resetData();
+          closeModal();
+          render();
+          showToast('Dati azzerati. Pronto per iniziare!');
+        });
+      }
+    );
   });
 }
 
@@ -1006,7 +1112,7 @@ function openProfileModal() {
         const name = sheet.querySelector('#profile-name-input').value.trim();
         if (name) {
           state.profile.name = name;
-          saveState(state);
+          saveData(state);
           closeModal();
           render();
           showToast(`Ciao, ${name}! ✨`);
@@ -1045,11 +1151,12 @@ function openLifestyleModal() {
         const activity = sheet.querySelector('#calc-activity').value;
         state.profile.weightKg = weight;
         state.profile.activity = activity;
-        state.settings.goalMl = calculateSmartGoal(weight, activity);
-        saveState(state);
+        state.dailyGoal = calculateSmartGoal(weight, activity);
+        saveData(state);
+        syncLevelUnlocks(state);
         closeModal();
         render();
-        showToast(`Nuovo obiettivo: ${formatVolume(state.settings.goalMl, state.settings.unit)} ✨`);
+        showToast(`Nuovo obiettivo: ${formatVolume(state.dailyGoal, state.settings.unit)} ✨`);
       });
     }
   );
@@ -1061,14 +1168,27 @@ function render() {
   else renderImpostazioni();
 }
 
-/* ==================== NAVIGATION & PWA LIFECYCLE ==================== */
+/* ==================== NAVIGATION, MIDNIGHT ROLLOVER & PWA ==================== */
 document.querySelectorAll('.nav-item').forEach((btn) => {
   btn.addEventListener('click', () => setTab(btn.dataset.tab));
 });
 
-document.getElementById('btn-header-profile')?.addEventListener('click', () => {
-  setTab('impostazioni');
+// Cliccando sull'icona profilo in alto a destra si apre la galleria dei 6 livelli
+document.getElementById('btn-header-profile')?.addEventListener('click', openEvolutionModal);
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && syncDayRollover(state)) {
+    selectedHistoryDayKey = dateKey();
+    render();
+  }
 });
+
+setInterval(() => {
+  if (syncDayRollover(state)) {
+    selectedHistoryDayKey = dateKey();
+    render();
+  }
+}, 30000);
 
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
@@ -1090,5 +1210,4 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// Initial render
 render();
