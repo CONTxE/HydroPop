@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'hydropop_pwa_state_v1';
+const STORAGE_KEY = 'hydropop_pwa_state_v2';
 
 export const DRINK_TYPES = [
   { id: 'water', label: 'Acqua', detail: 'Acqua naturale', factor: 1.0, icon: 'water_drop', tone: 'primary' },
@@ -166,7 +166,7 @@ function getDefaultState() {
       intervalMinutes: 90,
       soundEnabled: true
     },
-    history: buildInitialHistory(),
+    history: {},
     lastSavedAt: Date.now()
   };
 }
