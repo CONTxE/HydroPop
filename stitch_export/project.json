@@ -1,0 +1,228 @@
+{
+  "name": "projects/9971549529028389654",
+  "title": "WaterFlow Tracker Idrico",
+  "visibility": "PRIVATE",
+  "createTime": "2026-11-25T17:31:37.259632Z",
+  "updateTime": "2026-11-25T20:37:17.311524Z",
+  "projectType": "TEXT_TO_UI_PRO",
+  "thumbnailScreenshot": {
+    "name": "projects/9971549529028389654/screens/cf0c8c043c594a40a200f787862464ed/fileEntries/screenshot",
+    "downloadUrl": "https://lh3.googleusercontent.com/aida/ALJJyrBq1LJBKjQQSE2MwSmBTen0zjRzO09Po85qCT3WWbsKNYmVaRZ_T0C0YOl5ybco8SaG7HZakoUatnH6_Uu_iPIFtKTTByDO3kpX9oeQTLci5vEa3Qewr1y4Lshb0tGP8swA7IhzhJZzIV_gYSGwmBAQlwHcxnrpokvRs1cx-VBxa8SKZmAUNerJMIcDapJwBnSY5RNZPTvdotPQ__d2ic4xyx-gPBPQWcTMBOqEpwSM"
+  },
+  "origin": "WEB",
+  "deviceType": "MOBILE",
+  "designTheme": {
+    "colorMode": "LIGHT",
+    "font": "PLUS_JAKARTA_SANS",
+    "roundness": "ROUND_FULL",
+    "customColor": "#2dd4bf",
+    "headlineFont": "PLUS_JAKARTA_SANS",
+    "bodyFont": "PLUS_JAKARTA_SANS",
+    "labelFont": "PLUS_JAKARTA_SANS",
+    "namedColors": {
+      "surface_container_lowest": "#ffffff",
+      "error": "#ba1a1a",
+      "surface_bright": "#f8f9ff",
+      "secondary_fixed_dim": "#ffb599",
+      "tertiary": "#7b41b4",
+      "surface": "#f8f9ff",
+      "inverse_surface": "#213145",
+      "on_secondary": "#ffffff",
+      "on_primary": "#ffffff",
+      "surface_container_low": "#eff4ff",
+      "tertiary_fixed_dim": "#ddb8ff",
+      "primary": "#006b5f",
+      "on_primary_fixed_variant": "#005047",
+      "primary_container": "#2dd4bf",
+      "on_primary_fixed": "#00201c",
+      "on_tertiary": "#ffffff",
+      "surface_container_highest": "#d3e4fe",
+      "inverse_primary": "#3cddc7",
+      "background": "#f8f9ff",
+      "on_primary_container": "#00574d",
+      "on_tertiary_fixed_variant": "#62259b",
+      "on_tertiary_fixed": "#2c0051",
+      "on_surface": "#0b1c30",
+      "on_secondary_fixed": "#370e00",
+      "on_background": "#0b1c30",
+      "surface_dim": "#cbdbf5",
+      "tertiary_container": "#d7adff",
+      "outline": "#6b7a76",
+      "on_tertiary_container": "#682ca1",
+      "secondary": "#934a2a",
+      "surface_tint": "#006b5f",
+      "secondary_fixed": "#ffdbce",
+      "surface_variant": "#d3e4fe",
+      "tertiary_fixed": "#f0dbff",
+      "on_secondary_fixed_variant": "#763315",
+      "secondary_container": "#fd9e78",
+      "outline_variant": "#bacac5",
+      "inverse_on_surface": "#eaf1ff",
+      "primary_fixed": "#62fae3",
+      "surface_container_high": "#dce9ff",
+      "on_surface_variant": "#3c4a46",
+      "on_secondary_container": "#763316",
+      "on_error": "#ffffff",
+      "on_error_container": "#93000a",
+      "primary_fixed_dim": "#3cddc7",
+      "surface_container": "#e5eeff",
+      "error_container": "#ffdad6"
+    },
+    "designMd": "---\nname: Luminous Ripple\ncolors:\n  surface: '#f8f9ff'\n  surface-dim: '#cbdbf5'\n  surface-bright: '#f8f9ff'\n  surface-container-lowest: '#ffffff'\n  surface-container-low: '#eff4ff'\n  surface-container: '#e5eeff'\n  surface-container-high: '#dce9ff'\n  surface-container-highest: '#d3e4fe'\n  on-surface: '#0b1c30'\n  on-surface-variant: '#3c4a46'\n  inverse-surface: '#213145'\n  inverse-on-surface: '#eaf1ff'\n  outline: '#6b7a76'\n  outline-variant: '#bacac5'\n  surface-tint: '#006b5f'\n  primary: '#006b5f'\n  on-primary: '#ffffff'\n  primary-container: '#2dd4bf'\n  on-primary-container: '#00574d'\n  inverse-primary: '#3cddc7'\n  secondary: '#934a2a'\n  on-secondary: '#ffffff'\n  secondary-container: '#fd9e78'\n  on-secondary-container: '#763316'\n  tertiary: '#7b41b4'\n  on-tertiary: '#ffffff'\n  tertiary-container: '#d7adff'\n  on-tertiary-container: '#682ca1'\n  error: '#ba1a1a'\n  on-error: '#ffffff'\n  error-container: '#ffdad6'\n  on-error-container: '#93000a'\n  primary-fixed: '#62fae3'\n  primary-fixed-dim: '#3cddc7'\n  on-primary-fixed: '#00201c'\n  on-primary-fixed-variant: '#005047'\n  secondary-fixed: '#ffdbce'\n  secondary-fixed-dim: '#ffb599'\n  on-secondary-fixed: '#370e00'\n  on-secondary-fixed-variant: '#763315'\n  tertiary-fixed: '#f0dbff'\n  tertiary-fixed-dim: '#ddb8ff'\n  on-tertiary-fixed: '#2c0051'\n  on-tertiary-fixed-variant: '#62259b'\n  background: '#f8f9ff'\n  on-background: '#0b1c30'\n  surface-variant: '#d3e4fe'\ntypography:\n  display-lg:\n    fontFamily: Plus Jakarta Sans\n    fontSize: 48px\n    fontWeight: '800'\n    lineHeight: 54px\n    letterSpacing: -0.03em\n  display-lg-mobile:\n    fontFamily: Plus Jakarta Sans\n    fontSize: 36px\n    fontWeight: '800'\n    lineHeight: 42px\n    letterSpacing: -0.025em\n  headline-lg:\n    fontFamily: Plus Jakarta Sans\n    fontSize: 32px\n    fontWeight: '700'\n    lineHeight: 38px\n    letterSpacing: -0.02em\n  headline-lg-mobile:\n    fontFamily: Plus Jakarta Sans\n    fontSize: 26px\n    fontWeight: '700'\n    lineHeight: 32px\n    letterSpacing: -0.015em\n  headline-md:\n    fontFamily: Plus Jakarta Sans\n    fontSize: 22px\n    fontWeight: '700'\n    lineHeight: 28px\n    letterSpacing: -0.01em\n  headline-sm:\n    fontFamily: Plus Jakarta Sans\n    fontSize: 18px\n    fontWeight: '600'\n    lineHeight: 24px\n  body-lg:\n    fontFamily: Plus Jakarta Sans\n    fontSize: 16px\n    fontWeight: '500'\n    lineHeight: 24px\n  body-md:\n    fontFamily: Plus Jakarta Sans\n    fontSize: 14px\n    fontWeight: '400'\n    lineHeight: 20px\n  body-sm:\n    fontFamily: Plus Jakarta Sans\n    fontSize: 12px\n    fontWeight: '500'\n    lineHeight: 16px\n  label-lg:\n    fontFamily: Plus Jakarta Sans\n    fontSize: 14px\n    fontWeight: '700'\n    lineHeight: 18px\n    letterSpacing: 0.01em\n  label-md:\n    fontFamily: Plus Jakarta Sans\n    fontSize: 12px\n    fontWeight: '600'\n    lineHeight: 16px\n    letterSpacing: 0.02em\n  label-sm:\n    fontFamily: Plus Jakarta Sans\n    fontSize: 10px\n    fontWeight: '700'\n    lineHeight: 14px\n    letterSpacing: 0.04em\nrounded:\n  sm: 0.5rem\n  DEFAULT: 1rem\n  md: 1.5rem\n  lg: 2rem\n  xl: 3rem\n  full: 9999px\nspacing:\n  gutter: 1rem\n  margin: 1.25rem\n  space-xs: 0.25rem\n  space-sm: 0.5rem\n  space-md: 1rem\n  space-lg: 1.5rem\n  space-xl: 2.25rem\n---\n\n## Brand & Style\n\nThis design system embodies mindful vitality, joyful hydration, and soft kinetic delight. It caters to urban professionals, wellness enthusiasts, and casual habit-builders who desire an interface that feels less like a clinical utility and more like a gentle, encouraging companion. \n\nThe aesthetic synthesizes **Soft Neomorphism**, **Frosted Glassmorphism**, and **Organic Playfulness**. Visual elements celebrate fluid dynamics: smooth pill forms mimicking drops of water, airy surfaces with subtle internal luminescence, and gentle translucent planes. The interface balances high aesthetic refinement with an infectious, uplifting optimism—avoiding both visual clutter and clinical austerity.\n\n## Colors\n\nThe color architecture is built around refreshing, energetic pastels rooted in cool, revitalizing liquids and warm encouragement:\n\n- **Primary (`#2DD4BF` - Aqua Mint):** The anchor for water, volume levels, primary metrics, and primary actionable states.\n- **Secondary (`#FFA07A` - Sunlit Peach):** Used for celebration milestones, streaks, warm alerts, and intake encouragement.\n- **Tertiary (`#C084FC` - Soft Lilac):** Deployed for secondary beverage categories (infusions, teas), analytical insights, and ambient accents.\n- **Neutral (`#64748B` - Slate Dew):** Governs structural text, non-interactive glyphs, and subtle framing borders without muddying light backgrounds.\n\n### Surface Tones & Semantic Contexts\n- **Canvas Base:** Soft milk-white (`#F8FAFC`) with an airy, almost weightless undertone.\n- **Surface Translucent:** `rgba(255, 255, 255, 0.75)` backdrop layered over soft radial gradient glows.\n- **Success & Hydration Fill:** Tinted aqua washes scaling from `rgba(45, 212, 191, 0.12)` up to pure saturation for interactive water-logging gestures.\n\n## Typography\n\nThe type system relies exclusively on **Plus Jakarta Sans** across all typographic tiers to sustain a cohesive, modern, geometric, yet gently softened appearance. \n\n- **Display & Large Numerals:** Numbers indicating intake volumes (`2,450 ml`) are set with heavy weights (`800`), negative tracking, and tabular alignment to avoid jitter during real-time fluid animations.\n- **Headlines:** Friendly and rounded, leading the eye naturally with relaxed proportions.\n- **Body & Captions:** Tuned for maximum legibility on glass surfaces, utilizing medium weights (`500` or `600`) to guarantee contrast against soft gradient backgrounds.\n\n## Layout & Spacing\n\nThe layout embraces an air-cushioned, mobile-first grid prioritizing thumbs-up navigation and dynamic fluid progress widgets:\n\n- **Mobile Canvas:** Single column fluid stream with `margin` set to `1.25rem` (20px) to maximize screen real estate while protecting interactive touch targets.\n- **Component Padding & Gaps:** Nested padding scales from `space-sm` (internal pill icons) to `space-xl` (surrounding the central intake character/vessel).\n- **Reflow Behavior:** On tablet views, metrics split into a balanced 2-column or dual-card layout where habit telemetry and beverage selector docks maintain unified vertical spacing rhythm.\n\n## Elevation & Depth\n\nVisual depth is achieved through **luminescent translucent layering** rather than traditional drop shadows:\n\n1. **Frosted Base Plates:** Surfaces use `backdrop-filter: blur(16px)` with a pure white wash (`rgba(255, 255, 255, 0.72)`) bordered by an inner glass rim (`1px solid rgba(255, 255, 255, 0.8)`).\n2. **Ambient Colored Halos:** Interactive active states project colored underglows matching the beverage type (e.g., Mint glow: `0 12px 32px -8px rgba(45, 212, 191, 0.35)`).\n3. **Resting Depth:** Subdued cards sit upon an ultra-soft dual shadow: `0 4px 16px rgba(100, 116, 139, 0.04)` combined with `0 1px 2px rgba(100, 116, 139, 0.02)`.\n\n## Shapes\n\nThe shape design language is centered entirely on **pill-shapes and extreme curvature (`roundedness: 3`)**. \n\n- **Primary Actions & Micro-containers:** All intake selectors, chips, and CTA buttons are rendered as continuous capsules (`border-radius: 9999px` / `rounded-xl`).\n- **Cards & Data Modules:** Cards carry deep, playful fillets (`2rem` / `32px` radius), mimicking organic pebbles or droplets worn smooth by water.\n- **Liquid Containers:** Vessel visualizations utilize organic squircle contours with smooth cubic-bezier transitions for liquid level waves.\n\n## Components\n\n### Buttons & Quick-Add Pills\n- **Primary Log Button:** Capsule-shaped (`rounded-full`), filled with vivid Aqua Mint gradient (`linear-gradient(135deg, #2DD4BF, #14B8A6)`), high-contrast white text, accompanied by an animated scale bounce (`transform: scale(0.96)`) on press.\n- **Beverage Selector Pills:** Translucent frosted chips containing an icon and fluid amount (`+250 ml`). In unselected states, they use `rgba(255, 255, 255, 0.85)` with a faint border; on selection, they pop into saturated pastels (e.g., Warm Peach for juice, Mint for water).\n\n### Hydration Vessel & Progress Tracker\n- **Central Character / Liquid Stage:** Centered prominently within the viewport. Employs SVG wave physics filling an organic pill silhouette with a translucent gradient wave and micro-bubble particles floating upward.\n- **Daily Goal Ring:** An encompassing multi-segment progress arc utilizing pastel stops for total target vs. current fill.\n\n### Cards & Modules\n- **Insight Cards:** Generous padding (`space-lg`), translucent glass finish, and softened typographic hierarchy. They host streak milestones and hydration balance analytics.\n- **Quick-Stats Badges:** Small floating pill modules housing streak flame icons, hydration percentages, and volume consumed.\n\n### Selection Controls\n- **Radio / Toggle Pills:** Segmented pill tracks where the active selector floats seamlessly on an extruded white pill surface equipped with a smooth spring transition.\n- **Checkboxes:** Replaced with soft circular bubble toggles that animate a ripple wave upon completion.",
+    "colorVariant": "FIDELITY",
+    "overridePrimaryColor": "#2dd4bf",
+    "overrideSecondaryColor": "#ffa07a",
+    "overrideTertiaryColor": "#c084fc",
+    "overrideNeutralColor": "#64748b",
+    "spacingScale": 2,
+    "typography": {
+      "headline-sm": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "18px",
+        "fontWeight": "600",
+        "lineHeight": "24px"
+      },
+      "label-md": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "12px",
+        "fontWeight": "600",
+        "lineHeight": "16px",
+        "letterSpacing": "0.02em"
+      },
+      "body-md": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "lineHeight": "20px"
+      },
+      "headline-lg-mobile": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "26px",
+        "fontWeight": "700",
+        "lineHeight": "32px",
+        "letterSpacing": "-0.015em"
+      },
+      "label-lg": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "14px",
+        "fontWeight": "700",
+        "lineHeight": "18px",
+        "letterSpacing": "0.01em"
+      },
+      "headline-md": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "22px",
+        "fontWeight": "700",
+        "lineHeight": "28px",
+        "letterSpacing": "-0.01em"
+      },
+      "label-sm": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "10px",
+        "fontWeight": "700",
+        "lineHeight": "14px",
+        "letterSpacing": "0.04em"
+      },
+      "body-lg": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "16px",
+        "fontWeight": "500",
+        "lineHeight": "24px"
+      },
+      "body-sm": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "12px",
+        "fontWeight": "500",
+        "lineHeight": "16px"
+      },
+      "headline-lg": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "32px",
+        "fontWeight": "700",
+        "lineHeight": "38px",
+        "letterSpacing": "-0.02em"
+      },
+      "display-lg": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "48px",
+        "fontWeight": "800",
+        "lineHeight": "54px",
+        "letterSpacing": "-0.03em"
+      },
+      "display-lg-mobile": {
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": "36px",
+        "fontWeight": "800",
+        "lineHeight": "42px",
+        "letterSpacing": "-0.025em"
+      }
+    },
+    "spacing": {
+      "space-sm": "0.5rem",
+      "space-md": "1rem",
+      "margin": "1.25rem",
+      "space-xs": "0.25rem",
+      "space-xl": "2.25rem",
+      "gutter": "1rem",
+      "space-lg": "1.5rem"
+    },
+    "headlineFontFamily": "Plus Jakarta Sans",
+    "bodyFontFamily": "Plus Jakarta Sans",
+    "labelFontFamily": "Plus Jakarta Sans"
+  },
+  "screenInstances": [
+    {
+      "id": "63888bf07ae04f0685349805be1c0266",
+      "sourceScreen": "projects/9971549529028389654/screens/63888bf07ae04f0685349805be1c0266",
+      "x": 1478,
+      "width": 390,
+      "height": 1210,
+      "label": "Storico - Progressi"
+    },
+    {
+      "id": "939c5350b9264801b42b8cd96bda2106",
+      "sourceScreen": "projects/9971549529028389654/screens/939c5350b9264801b42b8cd96bda2106",
+      "x": 1932,
+      "width": 390,
+      "height": 1968,
+      "label": "Impostazioni - Preferenze"
+    },
+    {
+      "id": "a756a5b55a4c4d2c9d843c8889fedc74",
+      "sourceScreen": "projects/9971549529028389654/screens/a756a5b55a4c4d2c9d843c8889fedc74",
+      "x": 2386,
+      "width": 390,
+      "height": 884,
+      "label": "HydroPop Water Tracker"
+    },
+    {
+      "id": "assets_2743c66238ff4d4693e9c6093e715dbe",
+      "width": 960,
+      "height": 540,
+      "sourceAsset": "assets/2743c66238ff4d4693e9c6093e715dbe",
+      "type": "DESIGN_SYSTEM_INSTANCE"
+    },
+    {
+      "id": "cf0c8c043c594a40a200f787862464ed",
+      "sourceScreen": "projects/9971549529028389654/screens/cf0c8c043c594a40a200f787862464ed",
+      "x": 1024,
+      "width": 390,
+      "height": 1024,
+      "label": "Home - Oggi"
+    }
+  ],
+  "metadata": {
+    "userRole": "OWNER"
+  },
+  "sharingSettings": {
+    "permissions": [
+      {
+        "id": "737937743945",
+        "role": "OWNER",
+        "email": "fleppele@gmail.com"
+      }
+    ],
+    "accessType": "RESTRICTED"
+  },
+  "dataBoundary": "CONSUMER_3P"
+}
