@@ -191,6 +191,13 @@ export function renderMascotSVG(mascotOrLevel, percent, size = 'hero') {
   const span = cfg.bottomY - cfg.topY;
   const fillY = Math.round(cfg.bottomY - (clamped / 100) * span);
   const uid = `${mascotId}-${size}`;
+  const isHero = size === 'hero';
+
+  // Seamless 220px-period wave path from -440 to +660 so ±220px translate3d loops with zero jump
+  const waveBackPath =
+    'M-440 12 Q-385 -4 -330 12 T-220 12 T-110 12 T0 12 T110 12 T220 12 T330 12 T440 12 T550 12 T660 12 L660 320 L-440 320 Z';
+  const waveFrontPath =
+    'M-440 16 Q-385 32 -330 16 T-220 16 T-110 16 T0 16 T110 16 T220 16 T330 16 T440 16 T550 16 T660 16 L660 320 L-440 320 Z';
 
   return `
     <svg class="mascot-svg mascot-svg--${size}" viewBox="0 0 220 260" aria-hidden="true">
@@ -216,14 +223,19 @@ export function renderMascotSVG(mascotOrLevel, percent, size = 'hero') {
         ${cfg.shape}
       </g>
 
-      <!-- Clipped liquid level + animated wave + bubbles -->
+      <!-- Clipped liquid level + seamless animated waves + tilt/slosh -->
       <g clip-path="url(#clip-${uid})">
-        <g class="liquid-level" style="transform: translateY(${fillY}px)">
-          <path class="wave-back" d="M-220 12 Q-165 -4 -110 12 T0 12 T110 12 T220 12 T330 12 T440 12 L440 270 L-220 270 Z" fill="${cfg.colors.top}" opacity="0.55"/>
-          <path class="wave-front" d="M-220 16 Q-165 30 -110 16 T0 16 T110 16 T220 16 T330 16 T440 16 L440 270 L-220 270 Z" fill="url(#liq-${uid})"/>
-          <circle class="bubble bubble-1" cx="76" cy="52" r="5.5" fill="#ffffff" opacity="0.55"/>
-          <circle class="bubble bubble-2" cx="142" cy="82" r="4.5" fill="#ffffff" opacity="0.5"/>
-          <circle class="bubble bubble-3" cx="104" cy="112" r="6.5" fill="#ffffff" opacity="0.35"/>
+        <g ${isHero ? 'id="liquid-tilt-group"' : ''} class="liquid-tilt">
+          <g class="liquid-level" style="transform: translateY(${fillY}px)">
+            <g ${isHero ? 'id="liquid-slosh-group"' : ''} class="liquid-slosh">
+              <path class="wave-back" d="${waveBackPath}" fill="${cfg.colors.top}" opacity="0.52"/>
+              <path class="wave-front" d="${waveFrontPath}" fill="url(#liq-${uid})"/>
+            </g>
+            <circle class="bubble bubble-1" cx="76" cy="52" r="5.5" fill="#ffffff" opacity="0.55"/>
+            <circle class="bubble bubble-2" cx="142" cy="82" r="4.5" fill="#ffffff" opacity="0.5"/>
+            <circle class="bubble bubble-3" cx="104" cy="112" r="6.5" fill="#ffffff" opacity="0.35"/>
+            <circle class="bubble bubble-4" cx="128" cy="40" r="3.5" fill="#ffffff" opacity="0.6"/>
+          </g>
         </g>
         ${cfg.insideDecor || ''}
         <path d="M62 82 Q52 126 58 172" stroke="#ffffff" stroke-width="7" stroke-linecap="round" opacity="0.52" fill="none"/>

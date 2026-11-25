@@ -414,38 +414,72 @@ button {
   height: 82px;
 }
 
+.liquid-tilt {
+  transform-origin: 110px 145px;
+  will-change: transform;
+}
+
+.liquid-slosh {
+  transform-origin: 110px 16px;
+  will-change: transform;
+}
+
 .liquid-level {
   transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 .wave-front {
-  animation: waveSlide 4.8s linear infinite;
+  animation: waveSlide 4.2s linear infinite;
+  will-change: transform;
 }
 
 .wave-back {
-  animation: waveSlideReverse 6.4s linear infinite;
+  animation: waveSlideReverse 5.8s linear infinite;
+  will-change: transform;
 }
 
 @keyframes waveSlide {
-  from { transform: translateX(0); }
-  to { transform: translateX(110px); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(220px, 0, 0); }
 }
 
 @keyframes waveSlideReverse {
-  from { transform: translateX(0); }
-  to { transform: translateX(-110px); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-220px, 0, 0); }
 }
 
 .bubble {
-  animation: floatBubble 3.2s ease-in-out infinite;
+  animation: floatBubble 3.4s ease-in-out infinite;
+  will-change: transform, opacity;
 }
-.bubble-2 { animation-delay: 0.9s; animation-duration: 3.8s; }
-.bubble-3 { animation-delay: 1.6s; animation-duration: 4.2s; }
-.bubble-4 { animation-delay: 0.4s; animation-duration: 2.9s; }
+.bubble-2 { animation-delay: 0.9s; animation-duration: 4.0s; }
+.bubble-3 { animation-delay: 1.6s; animation-duration: 4.5s; }
+.bubble-4 { animation-delay: 0.4s; animation-duration: 3.1s; }
+
+.mascot-stage {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.mascot-stage.is-splashing {
+  animation: mascotBounce 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mascot-stage.is-splashing .bubble {
+  animation-duration: 1.4s;
+}
+
+@keyframes mascotBounce {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.05, 0.96); }
+  65% { transform: scale(0.98, 1.03); }
+  100% { transform: scale(1); }
+}
 
 @keyframes floatBubble {
-  0%, 100% { transform: translateY(0); opacity: 0.35; }
-  50% { transform: translateY(-10px); opacity: 0.75; }
+  0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.35; }
+  50% { transform: translate3d(0, -14px, 0); opacity: 0.8; }
 }
 
 .hero-metrics {

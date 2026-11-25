@@ -25,10 +25,12 @@ import {
 } from './state.js';
 import { playBloop, playGoalCelebration } from './audio.js';
 import { renderMascotSVG } from './mascots.js';
+import { attachMascotInteractions, initLiquidPhysics, pulseLiquid, requestMotionPermissionIfNeeded } from './physics.js';
 
 let state = loadData();
 syncDayRollover(state);
 syncLevelUnlocks(state);
+initLiquidPhysics();
 
 let currentTab = 'oggi';
 let selectedHistoryDayKey = dateKey();
@@ -159,6 +161,8 @@ function handleAddWater(amountMl, presetLabel) {
     stage.classList.add('pop');
     setTimeout(() => stage.classList.remove('pop'), 260);
   }
+  pulseLiquid(1.1);
+  requestMotionPermissionIfNeeded();
 
   const addedText = formatVolume(entry.effectiveMl, state.settings.unit);
   if (unlockResult.leveledUp) {
@@ -329,6 +333,7 @@ function renderOggi() {
   mainEl.querySelector('#btn-go-goal')?.addEventListener('click', () => setTab('impostazioni'));
   mainEl.querySelector('#btn-open-evolution')?.addEventListener('click', openEvolutionModal);
   mainEl.querySelector('#btn-xp-evolution')?.addEventListener('click', openEvolutionModal);
+  attachMascotInteractions(mainEl.querySelector('#mascot-stage'));
 
   mainEl.querySelectorAll('[data-drink-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
