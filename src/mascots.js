@@ -1,177 +1,13 @@
-function getFaceMarkup(percent, yOffset = 0) {
-  const y1 = 128 + yOffset;
-  const y2 = 142 + yOffset;
-  const yc = 138 + yOffset;
-
-  if (percent >= 100) {
-    return `
-      <g class="mascot-face" stroke="#0b1c30" stroke-linecap="round" fill="none">
-        <path d="M76 ${y1} Q84 ${y1 - 10} 92 ${y1}" stroke-width="4.5"/>
-        <path d="M128 ${y1} Q136 ${y1 - 10} 144 ${y1}" stroke-width="4.5"/>
-        <path d="M98 ${y2} Q110 ${y2 + 13} 122 ${y2}" stroke-width="4.5"/>
-        <circle cx="70" cy="${yc}" r="7" fill="#fd9e78" opacity="0.6" stroke="none"/>
-        <circle cx="150" cy="${yc}" r="7" fill="#fd9e78" opacity="0.6" stroke="none"/>
-      </g>
-    `;
-  }
-  if (percent >= 35) {
-    return `
-      <g class="mascot-face">
-        <circle cx="84" cy="${y1}" r="6" fill="#0b1c30"/>
-        <circle cx="136" cy="${y1}" r="6" fill="#0b1c30"/>
-        <circle cx="82" cy="${y1 - 2}" r="2" fill="#ffffff" opacity="0.85"/>
-        <circle cx="134" cy="${y1 - 2}" r="2" fill="#ffffff" opacity="0.85"/>
-        <path d="M100 ${y2 - 2} Q110 ${y2 + 8} 120 ${y2 - 2}" stroke="#0b1c30" stroke-width="4.5" stroke-linecap="round" fill="none"/>
-        <circle cx="70" cy="${yc - 2}" r="5.5" fill="#fd9e78" opacity="0.45"/>
-        <circle cx="150" cy="${yc - 2}" r="5.5" fill="#fd9e78" opacity="0.45"/>
-      </g>
-    `;
-  }
-  return `
-    <g class="mascot-face" stroke="#0b1c30" stroke-linecap="round" fill="none">
-      <line x1="77" y1="${y1 + 2}" x2="91" y2="${y1 + 2}" stroke-width="4.5"/>
-      <line x1="129" y1="${y1 + 2}" x2="143" y2="${y1 + 2}" stroke-width="4.5"/>
-      <circle cx="110" cy="${y2 + 2}" r="4.5" fill="#0b1c30" opacity="0.7" stroke="none"/>
-    </g>
-  `;
-}
-
-function getContainerConfig(mascotId) {
-  switch (mascotId) {
-    case 'dispenser': // Livello 1: Il Boccione
-      return {
-        faceY: 16,
-        topY: 70,
-        bottomY: 236,
-        shape: `
-          <path d="M95 26 H125 V44 C156 50 170 72 170 96 V218 C170 232 158 240 140 240 H80 C62 240 50 232 50 218 V96 C50 72 64 50 95 44 Z"/>
-        `,
-        backDecor: `
-          <rect x="89" y="20" width="42" height="10" rx="5" fill="#d3e4fe" stroke="#9db2ce" stroke-width="2"/>
-        `,
-        frontDecor: `
-          <path d="M52 114 H168 M52 182 H168" stroke="#9db2ce" stroke-width="3" stroke-opacity="0.6"/>
-          <path d="M62 84 Q110 74 158 84" stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.75"/>
-        `,
-        colors: { top: '#62fae3', mid: '#2dd4bf', bottom: '#006b5f' }
-      };
-
-    case 'fishbowl': // Livello 2: Boccia del Pesce Rosso
-      return {
-        faceY: 4,
-        topY: 64,
-        bottomY: 232,
-        shape: `
-          <path d="M56 54 Q82 46 110 54 Q138 62 164 54 C194 86 202 146 182 188 C166 220 142 234 110 234 C78 234 54 220 38 188 C18 146 26 86 56 54 Z"/>
-        `,
-        backDecor: '',
-        insideDecor: `
-          <g class="fish-swim" transform="translate(116, 182)">
-            <ellipse cx="0" cy="0" rx="16" ry="10" fill="#fb923c"/>
-            <path d="M14 0 L25 -8 L23 0 L25 8 Z" fill="#f97316"/>
-            <path d="M-4 -9 Q2 -16 7 -8" fill="#fdba74"/>
-            <circle cx="-8" cy="-2" r="2.2" fill="#0b1c30"/>
-            <circle cx="-8.5" cy="-2.5" r="0.8" fill="#ffffff"/>
-          </g>
-        `,
-        frontDecor: `
-          <path d="M56 54 Q82 46 110 54 Q138 62 164 54" stroke="#9db2ce" stroke-width="4" stroke-linecap="round" fill="none"/>
-        `,
-        colors: { top: '#62fae3', mid: '#3cddc7', bottom: '#006b5f' }
-      };
-
-    case 'pool': // Livello 3: Piscina Gonfiabile
-      return {
-        faceY: 38,
-        topY: 96,
-        bottomY: 224,
-        shape: `
-          <rect x="24" y="84" width="172" height="144" rx="44"/>
-        `,
-        backDecor: `
-          <ellipse cx="110" cy="96" rx="84" ry="22" fill="#e5eeff" stroke="#9db2ce" stroke-width="2.5"/>
-        `,
-        insideDecor: `
-          <g class="duck-float" transform="translate(148, 96)">
-            <ellipse cx="0" cy="4" rx="13" ry="8" fill="#facc15"/>
-            <circle cx="-6" cy="-5" r="7" fill="#fde047"/>
-            <path d="M-13 -5 L-19 -3 L-13 -1 Z" fill="#f97316"/>
-            <circle cx="-8" cy="-6" r="1.4" fill="#0b1c30"/>
-          </g>
-        `,
-        frontDecor: `
-          <rect x="22" y="102" width="176" height="40" rx="20" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.85"/>
-          <rect x="22" y="144" width="176" height="40" rx="20" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.85"/>
-          <rect x="22" y="186" width="176" height="40" rx="20" fill="none" stroke="#9db2ce" stroke-width="2.5" opacity="0.6"/>
-        `,
-        colors: { top: '#62fae3', mid: '#2dd4bf', bottom: '#006b5f' }
-      };
-
-    case 'aqueduct': // Livello 4: L'Acquedotto
-      return {
-        faceY: -8,
-        topY: 42,
-        bottomY: 186,
-        shape: `
-          <path d="M52 96 C52 54 76 34 110 34 C144 34 168 54 168 96 V174 C168 184 158 190 146 190 H74 C62 190 52 184 52 174 Z"/>
-        `,
-        backDecor: `
-          <g stroke="#8da2be" stroke-width="7" stroke-linecap="round">
-            <line x1="66" y1="192" x2="54" y2="242"/>
-            <line x1="94" y1="194" x2="90" y2="244"/>
-            <line x1="126" y1="194" x2="130" y2="244"/>
-            <line x1="154" y1="192" x2="166" y2="242"/>
-          </g>
-          <rect x="44" y="184" width="132" height="12" rx="6" fill="#cbd5e1" stroke="#94a3b8" stroke-width="2"/>
-        `,
-        frontDecor: '',
-        colors: { top: '#62fae3', mid: '#2dd4bf', bottom: '#006b5f' }
-      };
-
-    case 'earth': // Livello 5: Il Pianeta Terra
-      return {
-        faceY: 2,
-        topY: 42,
-        bottomY: 228,
-        shape: `
-          <circle cx="110" cy="134" r="92"/>
-        `,
-        backDecor: '',
-        insideDecor: `
-          <g fill="#5eead4" fill-opacity="0.45">
-            <path d="M46 92 Q66 72 86 86 Q94 102 74 114 Q52 112 46 92 Z"/>
-            <path d="M128 66 Q160 60 176 86 Q182 108 156 112 Q132 102 128 66 Z"/>
-            <path d="M138 148 Q166 144 176 168 Q164 192 142 182 Q130 166 138 148 Z"/>
-            <path d="M54 152 Q72 148 76 172 Q68 192 52 176 Z"/>
-          </g>
-        `,
-        frontDecor: `
-          <circle cx="110" cy="134" r="92" fill="none" stroke="#6b7a76" stroke-opacity="0.35" stroke-width="2.5"/>
-        `,
-        colors: { top: '#62fae3', mid: '#2dd4bf', bottom: '#006b5f' }
-      };
-
-    case 'drop': // Livello 0: La Goccia
-    default:
-      return {
-        faceY: 16,
-        topY: 42,
-        bottomY: 242,
-        shape: `
-          <path d="M110 20 C110 20 184 108 184 162 C184 206 151 242 110 242 C69 242 36 206 36 162 C36 108 110 20 110 20 Z"/>
-        `,
-        backDecor: '',
-        frontDecor: '',
-        colors: { top: '#62fae3', mid: '#2dd4bf', bottom: '#006b5f' }
-      };
-  }
-}
-
 /**
- * Mappatura livelli -> forme segnaposto SVG animate.
- * Per sostituire un livello (1..5) con un'immagine personalizzata,
- * puoi aggiornare il case corrispondente in getContainerConfig() o restituire un <img> con clip-path.
+ * Sistema di illustrazione SVG per le 6 mascotte HydroPop:
+ * - Spessori di linea unificati (2.75px contorno principale, 2.5px dettagli strutturali)
+ * - Clip-path esatti per ogni contenitore senza sbavature del liquido
+ * - Faccina kawaii sempre ad alto contrasto grazie al profilo luminoso protettivo
+ * - ID univoci per <defs> per evitare collisioni tra hero, modali e miniature
  */
+
+let svgInstanceSeq = 0;
+
 const LEVEL_TO_MASCOT_KEY = {
   0: 'drop',
   1: 'dispenser',
@@ -181,72 +17,310 @@ const LEVEL_TO_MASCOT_KEY = {
   5: 'earth'
 };
 
-export function renderMascotSVG(mascotOrLevel, percent, size = 'hero') {
-  const mascotId =
-    typeof mascotOrLevel === 'number'
-      ? LEVEL_TO_MASCOT_KEY[mascotOrLevel] || 'drop'
-      : LEVEL_TO_MASCOT_KEY[Number(mascotOrLevel)] || mascotOrLevel || 'drop';
-  const clamped = Math.max(0, Math.min(100, percent));
-  const cfg = getContainerConfig(mascotId);
-  const span = cfg.bottomY - cfg.topY;
-  const fillY = Math.round(cfg.bottomY - (clamped / 100) * span);
-  const uid = `${mascotId}-${size}`;
-  const isHero = size === 'hero';
+export function getMascotKey(mascotOrLevel) {
+  if (typeof mascotOrLevel === 'number') {
+    return LEVEL_TO_MASCOT_KEY[mascotOrLevel] || 'drop';
+  }
+  return LEVEL_TO_MASCOT_KEY[Number(mascotOrLevel)] || mascotOrLevel || 'drop';
+}
 
-  // Seamless 220px-period wave path from -440 to +660 so ±220px translate3d loops with zero jump
+export function getFaceMarkup(percent, yOffset = 0) {
+  const y1 = 128 + yOffset;
+  const y2 = 143 + yOffset;
+  const yc = 139 + yOffset;
+
+  // Halo outline keeps the kawaii expression crisp over both empty glass and dark liquid
+  const haloAttr = 'paint-order="stroke" stroke="rgba(248, 253, 253, 0.8)" stroke-width="5.5" stroke-linejoin="round"';
+
+  if (percent >= 100) {
+    return `
+      <g class="mascot-face mascot-face--celebrate">
+        <circle cx="70" cy="${yc}" r="7.5" fill="#fb8a67" opacity="0.72"/>
+        <circle cx="150" cy="${yc}" r="7.5" fill="#fb8a67" opacity="0.72"/>
+        <path d="M76 ${y1} Q84 ${y1 - 11} 92 ${y1}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="8.5" stroke-linecap="round"/>
+        <path d="M128 ${y1} Q136 ${y1 - 11} 144 ${y1}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="8.5" stroke-linecap="round"/>
+        <path d="M97 ${y2 - 1} Q110 ${y2 + 13} 123 ${y2 - 1}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="8.5" stroke-linecap="round"/>
+        <path d="M76 ${y1} Q84 ${y1 - 11} 92 ${y1}" fill="none" stroke="#08242c" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M128 ${y1} Q136 ${y1 - 11} 144 ${y1}" fill="none" stroke="#08242c" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M97 ${y2 - 1} Q110 ${y2 + 13} 123 ${y2 - 1}" fill="none" stroke="#08242c" stroke-width="4.5" stroke-linecap="round"/>
+      </g>
+    `;
+  }
+
+  if (percent >= 35) {
+    return `
+      <g class="mascot-face mascot-face--happy">
+        <circle cx="70" cy="${yc - 1}" r="6.5" fill="#fb8a67" opacity="0.58"/>
+        <circle cx="150" cy="${yc - 1}" r="6.5" fill="#fb8a67" opacity="0.58"/>
+        <circle cx="84" cy="${y1}" r="6.2" fill="#08242c" ${haloAttr}/>
+        <circle cx="136" cy="${y1}" r="6.2" fill="#08242c" ${haloAttr}/>
+        <circle cx="81.8" cy="${y1 - 2.2}" r="2.1" fill="#ffffff"/>
+        <circle cx="133.8" cy="${y1 - 2.2}" r="2.1" fill="#ffffff"/>
+        <path d="M99 ${y2 - 2} Q110 ${y2 + 9} 121 ${y2 - 2}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="8" stroke-linecap="round"/>
+        <path d="M99 ${y2 - 2} Q110 ${y2 + 9} 121 ${y2 - 2}" fill="none" stroke="#08242c" stroke-width="4.4" stroke-linecap="round"/>
+      </g>
+    `;
+  }
+
+  return `
+    <g class="mascot-face mascot-face--thirsty">
+      <circle cx="72" cy="${yc + 1}" r="5.5" fill="#fb8a67" opacity="0.35"/>
+      <circle cx="148" cy="${yc + 1}" r="5.5" fill="#fb8a67" opacity="0.35"/>
+      <path d="M77 ${y1 + 2} Q84 ${y1 + 6} 91 ${y1 + 2}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="8" stroke-linecap="round"/>
+      <path d="M129 ${y1 + 2} Q136 ${y1 + 6} 143 ${y1 + 2}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="8" stroke-linecap="round"/>
+      <path d="M77 ${y1 + 2} Q84 ${y1 + 6} 91 ${y1 + 2}" fill="none" stroke="#08242c" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M129 ${y1 + 2} Q136 ${y1 + 6} 143 ${y1 + 2}" fill="none" stroke="#08242c" stroke-width="4.2" stroke-linecap="round"/>
+      <circle cx="110" cy="${y2 + 2}" r="4.4" fill="#08242c" ${haloAttr}/>
+    </g>
+  `;
+}
+
+function getContainerConfig(mascotId) {
+  switch (mascotId) {
+    case 'dispenser': // Livello 1: Boccione da ufficio
+      return {
+        faceY: 16,
+        topY: 44,
+        bottomY: 238,
+        shape: `
+          <path d="M94 28 H126 V46 C156 52 170 72 170 96 V218 C170 232 158 240 140 240 H80 C62 240 50 232 50 218 V96 C50 72 64 52 94 46 Z"/>
+        `,
+        highlight: `
+          <path d="M64 98 V210" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" opacity="0.58" fill="none"/>
+        `,
+        backDecor: `
+          <rect x="88" y="18" width="44" height="12" rx="6" fill="#d9edf2" stroke="#5b7f8a" stroke-width="2.5"/>
+        `,
+        frontDecor: `
+          <line x1="53" y1="116" x2="167" y2="116" stroke="#5b7f8a" stroke-width="2.5" stroke-opacity="0.45"/>
+          <line x1="53" y1="184" x2="167" y2="184" stroke="#5b7f8a" stroke-width="2.5" stroke-opacity="0.45"/>
+          <path d="M68 78 Q110 68 152 78" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" fill="none" opacity="0.72"/>
+        `,
+        colors: { top: '#74f7e4', mid: '#2ad1bc', bottom: '#0e8f81' }
+      };
+
+    case 'fishbowl': // Livello 2: Boccia del pesce rosso
+      return {
+        faceY: 4,
+        topY: 56,
+        bottomY: 232,
+        shape: `
+          <path d="M60 54 Q110 44 160 54 C192 86 200 144 180 188 C165 220 142 234 110 234 C78 234 55 220 40 188 C20 144 28 86 60 54 Z"/>
+        `,
+        highlight: `
+          <path d="M50 100 Q40 140 54 180" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" opacity="0.58" fill="none"/>
+        `,
+        backDecor: '',
+        insideDecor: `
+          <g class="fish-swim" transform="translate(116, 186)">
+            <ellipse cx="0" cy="0" rx="15" ry="9.5" fill="#fb8a44" stroke="#9c4213" stroke-width="1.8"/>
+            <path d="M13 0 L24 -7.5 L21 0 L24 7.5 Z" fill="#f97316" stroke="#9c4213" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M-4 -8.5 Q2 -15 7 -7.5" fill="#fdba74" stroke="#9c4213" stroke-width="1.4"/>
+            <circle cx="-7" cy="-1.5" r="2.2" fill="#08242c"/>
+            <circle cx="-7.6" cy="-2.2" r="0.8" fill="#ffffff"/>
+          </g>
+        `,
+        frontDecor: `
+          <ellipse cx="110" cy="54" rx="50" ry="9" fill="#e9f6f8" fill-opacity="0.55" stroke="#5b7f8a" stroke-width="2.5"/>
+        `,
+        colors: { top: '#74f7e4', mid: '#32d9c5', bottom: '#0e8f81' }
+      };
+
+    case 'pool': // Livello 3: Piscina gonfiabile
+      return {
+        faceY: 36,
+        topY: 96,
+        bottomY: 224,
+        // Exact smooth inner cavity matching the 3 stacked inflatable rings
+        shape: `
+          <rect x="28" y="92" width="164" height="134" rx="34"/>
+        `,
+        highlight: `
+          <path d="M40 116 V198" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" opacity="0.55" fill="none"/>
+        `,
+        backDecor: `
+          <ellipse cx="110" cy="96" rx="82" ry="18" fill="#dff3f6" stroke="#5b7f8a" stroke-width="2.5"/>
+        `,
+        insideDecor: `
+          <g class="duck-float" transform="translate(148, 108)">
+            <ellipse cx="0" cy="4" rx="12.5" ry="7.5" fill="#facc15" stroke="#a16207" stroke-width="1.8"/>
+            <circle cx="-6" cy="-4.5" r="6.8" fill="#fde047" stroke="#a16207" stroke-width="1.8"/>
+            <path d="M-12.5 -4.5 L-18.5 -2.5 L-12.5 -0.5 Z" fill="#f97316" stroke="#9c4213" stroke-width="1.3" stroke-linejoin="round"/>
+            <circle cx="-7.8" cy="-5.8" r="1.4" fill="#08242c"/>
+          </g>
+        `,
+        frontDecor: `
+          <rect x="24" y="102" width="172" height="40" rx="20" fill="none" stroke="#5b7f8a" stroke-opacity="0.45" stroke-width="2.5"/>
+          <rect x="24" y="144" width="172" height="40" rx="20" fill="none" stroke="#5b7f8a" stroke-opacity="0.45" stroke-width="2.5"/>
+          <rect x="24" y="186" width="172" height="40" rx="20" fill="none" stroke="#5b7f8a" stroke-opacity="0.45" stroke-width="2.5"/>
+        `,
+        colors: { top: '#74f7e4', mid: '#2ad1bc', bottom: '#0e8f81' }
+      };
+
+    case 'aqueduct': // Livello 4: Acquedotto
+      return {
+        faceY: -10,
+        topY: 42,
+        bottomY: 184,
+        shape: `
+          <path d="M46 92 C46 56 72 38 110 38 C148 38 174 56 174 92 V170 C174 180 166 186 154 186 H66 C54 186 46 180 46 170 Z"/>
+        `,
+        highlight: `
+          <path d="M60 88 V164" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" opacity="0.56" fill="none"/>
+        `,
+        backDecor: `
+          <g fill="#dce9ef" stroke="#5b7f8a" stroke-width="2.5" stroke-linejoin="round">
+            <path d="M52 188 H168 V242 H148 V216 C148 205 138 198 128 198 C118 198 108 205 108 216 V242 H112 V216 C112 205 102 198 92 198 C82 198 72 205 72 216 V242 H52 Z"/>
+          </g>
+          <rect x="40" y="182" width="140" height="11" rx="5.5" fill="#e6f1f5" stroke="#5b7f8a" stroke-width="2.5"/>
+        `,
+        frontDecor: `
+          <line x1="50" y1="90" x2="170" y2="90" stroke="#5b7f8a" stroke-width="2.5" stroke-opacity="0.32"/>
+        `,
+        colors: { top: '#74f7e4', mid: '#2ad1bc', bottom: '#0e8f81' }
+      };
+
+    case 'earth': // Livello 5: Pianeta Terra
+      return {
+        faceY: 4,
+        topY: 42,
+        bottomY: 226,
+        shape: `
+          <circle cx="110" cy="134" r="92"/>
+        `,
+        highlight: `
+          <path d="M52 84 Q36 124 48 168" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" opacity="0.56" fill="none"/>
+        `,
+        backDecor: '',
+        insideDecor: `
+          <g fill="#10b981" fill-opacity="0.3" stroke="#0d9488" stroke-opacity="0.22" stroke-width="1.5">
+            <path d="M44 90 Q66 72 86 86 Q94 102 74 114 Q50 112 44 90 Z"/>
+            <path d="M128 66 Q160 60 176 86 Q182 108 156 112 Q132 102 128 66 Z"/>
+            <path d="M138 150 Q166 146 176 170 Q164 194 142 184 Q130 168 138 150 Z"/>
+            <path d="M52 154 Q70 150 76 174 Q68 194 50 178 Z"/>
+          </g>
+        `,
+        frontDecor: '',
+        colors: { top: '#74f7e4', mid: '#2ad1bc', bottom: '#0e8f81' }
+      };
+
+    case 'drop': // Livello 0: Goccia
+    default:
+      return {
+        faceY: 18,
+        topY: 26,
+        bottomY: 240,
+        shape: `
+          <path d="M110 20 C110 20 184 108 184 162 C184 206 151 242 110 242 C69 242 36 206 36 162 C36 108 110 20 110 20 Z"/>
+        `,
+        highlight: `
+          <path d="M64 118 Q50 154 62 192" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" opacity="0.6" fill="none"/>
+        `,
+        backDecor: '',
+        frontDecor: '',
+        colors: { top: '#74f7e4', mid: '#2ad1bc', bottom: '#0e8f81' }
+      };
+  }
+}
+
+export function computeFillY(mascotOrLevel, percent) {
+  const mascotId = getMascotKey(mascotOrLevel);
+  const cfg = getContainerConfig(mascotId);
+  const numericPct = Number.isFinite(percent) ? percent : 0;
+
+  if (numericPct <= 0) {
+    return cfg.bottomY + 20;
+  }
+  if (numericPct >= 100) {
+    return cfg.topY - 22;
+  }
+
+  const clamped = Math.max(1, Math.min(99, numericPct));
+  const minVisualY = cfg.bottomY - 8;
+  const maxVisualY = cfg.topY - 6;
+  const span = minVisualY - maxVisualY;
+  return Math.round(minVisualY - (clamped / 100) * span);
+}
+
+export function getFaceYOffset(mascotOrLevel) {
+  return getContainerConfig(getMascotKey(mascotOrLevel)).faceY;
+}
+
+export function renderMascotSVG(mascotOrLevel, percent, size = 'hero') {
+  const mascotId = getMascotKey(mascotOrLevel);
+  const cfg = getContainerConfig(mascotId);
+  const fillY = computeFillY(mascotId, percent);
+  const isHero = size === 'hero';
+  const uid = `${mascotId}-${size}-${++svgInstanceSeq}`;
+
+  // Seamless 220px-period wave path from -440 to +660 so +-220px translate3d loops cleanly
   const waveBackPath =
     'M-440 12 Q-385 -4 -330 12 T-220 12 T-110 12 T0 12 T110 12 T220 12 T330 12 T440 12 T550 12 T660 12 L660 320 L-440 320 Z';
   const waveFrontPath =
     'M-440 16 Q-385 32 -330 16 T-220 16 T-110 16 T0 16 T110 16 T220 16 T330 16 T440 16 T550 16 T660 16 L660 320 L-440 320 Z';
 
+  const overGoalSparkles =
+    percent >= 100 && size !== 'thumb'
+      ? `
+        <g class="mascot-sparkles" fill="#2ad1bc" opacity="0.9">
+          <path d="M36 52 L39 43 L42 52 L51 55 L42 58 L39 67 L36 58 L27 55 Z"/>
+          <path d="M180 42 L182.5 35 L185 42 L192 44.5 L185 47 L182.5 54 L180 47 L173 44.5 Z" fill="#fb8a67"/>
+        </g>
+      `
+      : '';
+
   return `
-    <svg class="mascot-svg mascot-svg--${size}" viewBox="0 0 220 260" aria-hidden="true">
+    <svg class="mascot-svg mascot-svg--${size}" viewBox="0 0 220 260" aria-hidden="true" data-mascot-key="${mascotId}">
       <defs>
         <clipPath id="clip-${uid}">
           ${cfg.shape}
         </clipPath>
         <linearGradient id="glass-${uid}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
-          <stop offset="100%" stop-color="#e5eeff" stop-opacity="0.52"/>
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+          <stop offset="100%" stop-color="#e3f1f5" stop-opacity="0.62"/>
         </linearGradient>
         <linearGradient id="liq-${uid}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="${cfg.colors.top}"/>
-          <stop offset="45%" stop-color="${cfg.colors.mid}"/>
+          <stop offset="48%" stop-color="${cfg.colors.mid}"/>
           <stop offset="100%" stop-color="${cfg.colors.bottom}"/>
         </linearGradient>
       </defs>
 
+      ${overGoalSparkles}
       ${cfg.backDecor || ''}
 
       <!-- Glass outer shell -->
-      <g fill="url(#glass-${uid})" stroke="#ffffff" stroke-opacity="0.95" stroke-width="3">
+      <g fill="url(#glass-${uid})" stroke="#ffffff" stroke-opacity="0.92" stroke-width="2.5" stroke-linejoin="round">
         ${cfg.shape}
       </g>
 
       <!-- Clipped liquid level + seamless animated waves + tilt/slosh -->
       <g clip-path="url(#clip-${uid})">
         <g ${isHero ? 'id="liquid-tilt-group"' : ''} class="liquid-tilt">
-          <g class="liquid-level" style="transform: translateY(${fillY}px)">
+          <g ${isHero ? 'id="liquid-level-group"' : ''} class="liquid-level" style="transform: translateY(${fillY}px)">
             <g ${isHero ? 'id="liquid-slosh-group"' : ''} class="liquid-slosh">
-              <path class="wave-back" d="${waveBackPath}" fill="${cfg.colors.top}" opacity="0.52"/>
+              <path class="wave-back" d="${waveBackPath}" fill="${cfg.colors.top}" opacity="0.54"/>
               <path class="wave-front" d="${waveFrontPath}" fill="url(#liq-${uid})"/>
             </g>
-            <circle class="bubble bubble-1" cx="76" cy="52" r="5.5" fill="#ffffff" opacity="0.55"/>
-            <circle class="bubble bubble-2" cx="142" cy="82" r="4.5" fill="#ffffff" opacity="0.5"/>
-            <circle class="bubble bubble-3" cx="104" cy="112" r="6.5" fill="#ffffff" opacity="0.35"/>
-            <circle class="bubble bubble-4" cx="128" cy="40" r="3.5" fill="#ffffff" opacity="0.6"/>
+            <circle class="bubble bubble-1" cx="76" cy="52" r="5" fill="#ffffff" opacity="0.55"/>
+            <circle class="bubble bubble-2" cx="142" cy="82" r="4.2" fill="#ffffff" opacity="0.48"/>
+            <circle class="bubble bubble-3" cx="104" cy="112" r="5.8" fill="#ffffff" opacity="0.34"/>
+            <circle class="bubble bubble-4" cx="128" cy="40" r="3.4" fill="#ffffff" opacity="0.58"/>
           </g>
         </g>
         ${cfg.insideDecor || ''}
-        <path d="M62 82 Q52 126 58 172" stroke="#ffffff" stroke-width="7" stroke-linecap="round" opacity="0.52" fill="none"/>
+        ${cfg.highlight || ''}
       </g>
 
-      <g fill="none" stroke="#006b5f" stroke-opacity="0.12" stroke-width="2">
+      <!-- Unified vessel stroke -->
+      <g fill="none" stroke="#0b554c" stroke-opacity="0.24" stroke-width="2.75" stroke-linejoin="round" stroke-linecap="round">
         ${cfg.shape}
       </g>
 
       ${cfg.frontDecor || ''}
-      ${getFaceMarkup(percent, cfg.faceY)}
+      <g ${isHero ? 'id="mascot-face-host"' : ''}>
+        ${getFaceMarkup(percent, cfg.faceY)}
+      </g>
     </svg>
   `;
 }

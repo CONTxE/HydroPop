@@ -1,0 +1,9 @@
+.agent
+.agent/**
+.claude
+.claude/**
+.impeccable
+.impeccable/**
+.git
+.gitignore
+*.zip

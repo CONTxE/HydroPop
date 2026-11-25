@@ -14,6 +14,50 @@
  */
 
 const STORAGE_KEY = 'hydropop_data_v3';
+const VALID_UNITS = new Set(['ml', 'oz']);
+const VALID_DRINKS = new Set(['water', 'tea', 'infusion', 'electrolytes']);
+const VALID_ACTIVITIES = new Set(['light', 'moderate', 'active']);
+const VALID_INTERVALS = new Set([60, 90, 120]);
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isPlainObject(val) {
+  return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+}
+
+function isValidDateKey(key) {
+  if (!DATE_KEY_RE.test(key)) return false;
+  const [y, m, d] = key.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
+function sanitizeSip(rawSip, idx) {
+  if (!isPlainObject(rawSip)) return null;
+  const amountMl = Math.round(Number(rawSip.amountMl));
+  const rawEffective = rawSip.effectiveMl !== undefined ? Math.round(Number(rawSip.effectiveMl)) : amountMl;
+  if (!Number.isFinite(amountMl) || amountMl <= 0 || amountMl > 10000) return null;
+  const effectiveMl =
+    Number.isFinite(rawEffective) && rawEffective > 0 && rawEffective <= 10000 ? rawEffective : amountMl;
+  const drinkId = VALID_DRINKS.has(rawSip.drinkId) ? rawSip.drinkId : 'water';
+  const label =
+    typeof rawSip.label === 'string' && rawSip.label.trim()
+      ? rawSip.label.trim().slice(0, 40)
+      : 'Acqua';
+  const timestamp = Number.isFinite(Number(rawSip.timestamp)) && Number(rawSip.timestamp) > 0
+    ? Number(rawSip.timestamp)
+    : Date.now();
+  const time =
+    typeof rawSip.time === 'string' && TIME_RE.test(rawSip.time)
+      ? rawSip.time
+      : new Date(timestamp).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  const id =
+    typeof rawSip.id === 'string' && rawSip.id.trim()
+      ? rawSip.id.trim().slice(0, 64)
+      : `log-${timestamp}-${idx}`;
+
+  return { id, amountMl, effectiveMl, drinkId, label, time, timestamp };
+}
 
 export function dateKey(date = new Date()) {
   const y = date.getFullYear();
@@ -49,10 +93,11 @@ export function createDefaultData() {
 
 function sanitizeLoadedData(raw) {
   const defaults = createDefaultData();
-  if (!raw || typeof raw !== 'object') return defaults;
+  if (!isPlainObject(raw)) return defaults;
 
-  const dailyGoal = Number.isFinite(Number(raw.dailyGoal))
-    ? Math.min(5000, Math.max(500, Number(raw.dailyGoal)))
+  const parsedGoal = Number(raw.dailyGoal);
+  const dailyGoal = Number.isFinite(parsedGoal)
+    ? Math.min(5000, Math.max(500, Math.round(parsedGoal)))
     : defaults.dailyGoal;
 
   const unlockedLevel = Number.isInteger(raw.unlockedLevel)
@@ -64,24 +109,80 @@ function sanitizeLoadedData(raw) {
     : 0;
 
   const logs = {};
-  if (raw.logs && typeof raw.logs === 'object') {
+  if (isPlainObject(raw.logs)) {
     for (const [k, dayVal] of Object.entries(raw.logs)) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !dayVal || typeof dayVal !== 'object') continue;
-      const sips = Array.isArray(dayVal.sips) ? dayVal.sips : [];
-      const totalMl = sips.reduce((sum, s) => sum + (Number(s.effectiveMl ?? s.amountMl) || 0), 0);
+      if (!isValidDateKey(k) || !isPlainObject(dayVal)) continue;
+      const rawSips = Array.isArray(dayVal.sips) ? dayVal.sips : [];
+      const sips = [];
+      for (let i = 0; i < rawSips.length && sips.length < 500; i++) {
+        const cleanSip = sanitizeSip(rawSips[i], i);
+        if (cleanSip) sips.push(cleanSip);
+      }
+      const totalMl = sips.reduce((sum, s) => sum + (s.effectiveMl ?? s.amountMl), 0);
       logs[k] = { totalMl, sips };
     }
   }
+
+  const rawProfile = isPlainObject(raw.profile) ? raw.profile : {};
+  const cleanName =
+    typeof rawProfile.name === 'string' && rawProfile.name.trim()
+      ? rawProfile.name.trim().slice(0, 24)
+      : defaults.profile.name;
+  const rawWeight = Number(rawProfile.weightKg);
+  const weightKg = Number.isFinite(rawWeight)
+    ? Math.min(160, Math.max(35, Math.round(rawWeight)))
+    : defaults.profile.weightKg;
+  const activity = VALID_ACTIVITIES.has(rawProfile.activity)
+    ? rawProfile.activity
+    : defaults.profile.activity;
+
+  const rawSettings = isPlainObject(raw.settings) ? raw.settings : {};
+  const intervalNum = Number(rawSettings.intervalMinutes);
+  const settings = {
+    unit: VALID_UNITS.has(rawSettings.unit) ? rawSettings.unit : defaults.settings.unit,
+    selectedDrink: VALID_DRINKS.has(rawSettings.selectedDrink)
+      ? rawSettings.selectedDrink
+      : defaults.settings.selectedDrink,
+    smartReminders:
+      typeof rawSettings.smartReminders === 'boolean'
+        ? rawSettings.smartReminders
+        : defaults.settings.smartReminders,
+    wakeTime:
+      typeof rawSettings.wakeTime === 'string' && TIME_RE.test(rawSettings.wakeTime)
+        ? rawSettings.wakeTime
+        : defaults.settings.wakeTime,
+    sleepTime:
+      typeof rawSettings.sleepTime === 'string' && TIME_RE.test(rawSettings.sleepTime)
+        ? rawSettings.sleepTime
+        : defaults.settings.sleepTime,
+    intervalMinutes: VALID_INTERVALS.has(intervalNum)
+      ? intervalNum
+      : defaults.settings.intervalMinutes,
+    soundEnabled:
+      typeof rawSettings.soundEnabled === 'boolean'
+        ? rawSettings.soundEnabled
+        : defaults.settings.soundEnabled
+  };
+
+  const lastActiveDate =
+    typeof raw.lastActiveDate === 'string' && isValidDateKey(raw.lastActiveDate)
+      ? raw.lastActiveDate
+      : dateKey();
+
+  const lastSavedAt =
+    Number.isFinite(Number(raw.lastSavedAt)) && Number(raw.lastSavedAt) > 0
+      ? Number(raw.lastSavedAt)
+      : Date.now();
 
   return {
     dailyGoal,
     logs,
     unlockedLevel,
     selectedMascot,
-    profile: { ...defaults.profile, ...(raw.profile || {}) },
-    settings: { ...defaults.settings, ...(raw.settings || {}) },
-    lastActiveDate: typeof raw.lastActiveDate === 'string' ? raw.lastActiveDate : dateKey(),
-    lastSavedAt: Number(raw.lastSavedAt) || Date.now()
+    profile: { name: cleanName, weightKg, activity },
+    settings,
+    lastActiveDate,
+    lastSavedAt
   };
 }
 
@@ -126,11 +227,30 @@ export function exportBackupJson(data) {
 }
 
 export function importBackupJson(jsonText) {
-  const parsed = JSON.parse(jsonText);
-  const candidate = parsed && parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
-  if (!candidate || typeof candidate !== 'object' || !('logs' in candidate) || !('dailyGoal' in candidate)) {
-    throw new Error('Formato backup JSON non valido.');
+  if (typeof jsonText !== 'string' || !jsonText.trim()) {
+    throw new Error('Il file selezionato è vuoto. Scegli un backup JSON esportato da HydroPop.');
   }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    throw new Error('File JSON non valido o danneggiato. Controlla di aver scelto un backup HydroPop.');
+  }
+
+  if (!isPlainObject(parsed)) {
+    throw new Error('Formato backup non riconosciuto: atteso un oggetto JSON HydroPop.');
+  }
+
+  if (parsed.app && parsed.app !== 'HydroPop') {
+    throw new Error('Questo file JSON non appartiene a HydroPop.');
+  }
+
+  const candidate = isPlainObject(parsed.data) ? parsed.data : parsed;
+  if (!isPlainObject(candidate) || !isPlainObject(candidate.logs) || !Number.isFinite(Number(candidate.dailyGoal))) {
+    throw new Error('Backup incompleto: mancano lo storico o l’obiettivo giornaliero.');
+  }
+
   const clean = sanitizeLoadedData(candidate);
   saveData(clean);
   return clean;

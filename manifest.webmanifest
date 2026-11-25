@@ -1,13 +1,13 @@
 {
-  "name": "HydroPop — WaterFlow Tracker Idrico",
+  "name": "HydroPop — Tracker Idrico",
   "short_name": "HydroPop",
   "description": "Tracker idrico giornaliero con mascotte liquida interattiva, storico settimanale e promemoria intelligenti.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f8f9ff",
-  "theme_color": "#006b5f",
+  "background_color": "#f4f8fb",
+  "theme_color": "#00695c",
   "lang": "it",
   "categories": ["health", "lifestyle", "fitness"],
   "icons": [
