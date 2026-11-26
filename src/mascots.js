@@ -89,21 +89,33 @@ export function getFaceMarkup(percent, yOffset = 0, scale = 1.15) {
   } else {
     inner = `
       <g class="face-0">
-        <path d="M -30 -16 Q -21 -16 -16 -23" fill="none" stroke="#2D3142" stroke-width="4.2" stroke-linecap="round"/>
-        <path d="M 30 -16 Q 21 -16 16 -23" fill="none" stroke="#2D3142" stroke-width="4.2" stroke-linecap="round"/>
-        <path d="M -31 -8 L -13 -11 A 9 8 -10 0 1 -31 -8 Z" fill="#FFFFFF" stroke="#2D3142" stroke-width="3.6" stroke-linejoin="round"/>
-        <circle cx="-22" cy="-8" r="3.6" fill="#2D3142"/>
-        <line x1="-32" y1="-8" x2="-12" y2="-11" stroke="#2D3142" stroke-width="4.4" stroke-linecap="round"/>
-        <path d="M 13 -11 L 31 -8 A 9 8 10 0 1 13 -11 Z" fill="#FFFFFF" stroke="#2D3142" stroke-width="3.6" stroke-linejoin="round"/>
-        <circle cx="22" cy="-8" r="3.6" fill="#2D3142"/>
-        <line x1="12" y1="-11" x2="32" y2="-8" stroke="#2D3142" stroke-width="4.4" stroke-linecap="round"/>
-        <ellipse cx="-26" cy="3" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.85"/>
-        <ellipse cx="26" cy="3" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.85"/>
-        <path d="M -12 13 C -12 4, 12 4, 12 13 C 12 16, -12 16, -12 13 Z" fill="#2D3142"/>
-        <path d="M -6.5 12 L -6.5 21 A 6.5 6.5 0 0 0 6.5 21 L 6.5 12 Z" fill="#FF8A93" stroke="#2D3142" stroke-width="3.4" stroke-linejoin="round"/>
-        <line x1="0" y1="13" x2="0" y2="19" stroke="#2D3142" stroke-width="2.6" stroke-linecap="round"/>
-        <path d="M 35 -27 C 35 -27 41 -18 41 -14 A 6 6 0 1 1 29 -14 C 29 -18 35 -27 35 -27 Z" fill="#8ECAE6"/>
-        <ellipse cx="37.5" cy="-14" rx="1.4" ry="3" fill="#FFFFFF" opacity="0.75"/>
+        <!-- Sopracciglia stanche -->
+        <path d="M -29 -18 Q -19 -18 -14 -25" fill="none" stroke="#2D3142" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M 29 -18 Q 19 -18 14 -25" fill="none" stroke="#2D3142" stroke-width="4.5" stroke-linecap="round"/>
+
+        <!-- Occhio sinistro -->
+        <path d="M -31 -11 L -12 -15 A 9.8 9.8 -12 0 1 -31 -11 Z" fill="#FFFFFF" stroke="#2D3142" stroke-width="3.8" stroke-linejoin="round"/>
+        <path d="M -26 -12 A 4.8 4.8 -12 0 0 -17 -14 Z" fill="#2D3142"/>
+        <line x1="-32" y1="-11" x2="-11" y2="-15" stroke="#2D3142" stroke-width="4.6" stroke-linecap="round"/>
+
+        <!-- Occhio destro -->
+        <path d="M 12 -15 L 31 -11 A 9.8 9.8 12 0 1 12 -15 Z" fill="#FFFFFF" stroke="#2D3142" stroke-width="3.8" stroke-linejoin="round"/>
+        <path d="M 17 -14 A 4.8 4.8 12 0 0 26 -12 Z" fill="#2D3142"/>
+        <line x1="11" y1="-15" x2="32" y2="-11" stroke="#2D3142" stroke-width="4.6" stroke-linecap="round"/>
+
+        <!-- Guancette -->
+        <ellipse cx="-27" cy="4" rx="9" ry="4.8" fill="#FF9AA2" opacity="0.88"/>
+        <ellipse cx="27" cy="4" rx="9" ry="4.8" fill="#FF9AA2" opacity="0.88"/>
+
+        <!-- Bocca piena aperta che avvolge la lingua -->
+        <path d="M -15 15 C -15 1, 15 1, 15 15 C 15 19, -15 19, -15 15 Z" fill="#2D3142"/>
+        <!-- Linguetta rosa -->
+        <path d="M -7 12 L -7 21 A 7 7 0 0 0 7 21 L 7 12 Q 0 10 -7 12 Z" fill="#FF8A93" stroke="#2D3142" stroke-width="3.6" stroke-linejoin="round"/>
+        <line x1="0" y1="12" x2="0" y2="19.5" stroke="#2D3142" stroke-width="2.8" stroke-linecap="round"/>
+
+        <!-- Goccia di sudore staccata in alto a destra -->
+        <path d="M 38 -31 C 38 -31 45 -21 45 -16.5 A 7 7 0 1 1 31 -16.5 C 31 -21 38 -31 38 -31 Z" fill="#8ECAE6"/>
+        <ellipse cx="41" cy="-16.5" rx="1.6" ry="3.4" fill="#FFFFFF" opacity="0.8"/>
       </g>
     `;
   }

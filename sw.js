@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hydropop-v11';
+const CACHE_NAME = 'hydropop-v12';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
