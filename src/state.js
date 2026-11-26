@@ -1,13 +1,32 @@
 import {
+  LAST_REMINDER_KEY,
+  TIME_RE,
+  URINE_SNOOZE_KEY,
+  VALID_ACTIVITIES,
+  VALID_INTERVALS,
+  VALID_THEMES,
+  VALID_UNITS,
+  createBrowserStorageAdapter,
+  createSystemClock,
   dateKey,
-  exportBackupJson,
-  importBackupJson,
+  exportBackupJson as serializeBackupJson,
   loadData,
-  resetData,
-  saveData
+  parseBackupJson,
+  resetStorage,
+  saveData,
+  sumEffectiveMl
 } from './storage.js';
 
-export { dateKey, exportBackupJson, importBackupJson, loadData, resetData, saveData };
+export { dateKey };
+
+export const GOAL_LIMITS = Object.freeze({
+  MIN_BASE: 500,
+  MAX_BASE: 5000,
+  MIN_ADAPTIVE_BASE: 1000,
+  MAX_EFFECTIVE: 6000,
+  MIN_SMART: 1200,
+  MAX_SMART: 3600
+});
 
 export const DRINK_TYPES = [
   { id: 'water', label: 'Acqua', detail: 'Acqua naturale', factor: 1.0, icon: 'water_drop', tone: 'primary' },
@@ -130,61 +149,46 @@ export const EVOLUTION_LEVELS = [
   }
 ];
 
+const DEHYDRATION_LEVELS = new Set(['dark_yellow', 'amber', 'brown']);
+
 export function getDrinkMeta(drinkId) {
   const normalized = drinkId === 'infusion' ? 'tea' : drinkId;
   return DRINK_TYPES.find((d) => d.id === normalized) || DRINK_TYPES[0];
-}
-
-export function saveCustomPreset(state, { label, ml, drinkId }) {
-  const cleanLabel = typeof label === 'string' ? label.trim().slice(0, 40) : '';
-  const cleanMl = Math.round(Number(ml));
-  if (!cleanLabel || !Number.isFinite(cleanMl) || cleanMl < 10 || cleanMl > 5000) return null;
-
-  if (!Array.isArray(state.customPresets)) {
-    state.customPresets = [];
-  }
-  const existingIdx = state.customPresets.findIndex(
-    (p) => p.label.toLowerCase() === cleanLabel.toLowerCase()
-  );
-  const entry = {
-    id: existingIdx >= 0 ? state.customPresets[existingIdx].id : `cp-${Date.now().toString(36)}`,
-    label: cleanLabel,
-    ml: cleanMl,
-    drinkId: getDrinkMeta(drinkId).id
-  };
-  if (existingIdx >= 0) {
-    state.customPresets.splice(existingIdx, 1);
-  }
-  state.customPresets.unshift(entry);
-  state.customPresets = state.customPresets.slice(0, 12);
-  saveData(state);
-  return entry;
-}
-
-export function removeCustomPreset(state, presetId) {
-  if (!Array.isArray(state.customPresets)) return;
-  state.customPresets = state.customPresets.filter((p) => p.id !== presetId);
-  saveData(state);
 }
 
 export function getUrineCheckMeta(checkId) {
   return URINE_CHECK_LEVELS.find((c) => c.id === checkId) || URINE_CHECK_LEVELS[2];
 }
 
-const URINE_SNOOZE_KEY = 'hydropop_urine_snooze_until';
-const DEHYDRATION_LEVELS = new Set(['dark_yellow', 'amber', 'brown']);
+export function getLevelMeta(levelNum) {
+  return EVOLUTION_LEVELS.find((l) => l.level === Number(levelNum)) || EVOLUTION_LEVELS[0];
+}
 
-function ensureDayEntry(state, key = dateKey()) {
-  if (!state.logs[key]) {
-    state.logs[key] = {
-      totalMl: 0,
-      sips: [],
-      goalMl: Math.max(500, state.dailyGoal)
-    };
-  } else if (!Number.isFinite(state.logs[key].goalMl) || state.logs[key].goalMl < 500) {
-    state.logs[key].goalMl = Math.max(500, state.dailyGoal);
+export function calculateSmartGoal(weightKg, activity) {
+  const base = weightKg * 32;
+  const bonus = activity === 'active' ? 450 : activity === 'moderate' ? 200 : 0;
+  const rounded = Math.round((base + bonus) / 50) * 50;
+  return Math.min(GOAL_LIMITS.MAX_SMART, Math.max(GOAL_LIMITS.MIN_SMART, rounded));
+}
+
+export function formatVolume(ml, unit = 'ml', includeUnit = true) {
+  if (unit === 'oz') {
+    const oz = Math.round((ml / 29.5735) * 10) / 10;
+    const text = oz.toLocaleString('it-IT', { maximumFractionDigits: 1 });
+    return includeUnit ? `${text} fl oz` : text;
   }
-  return state.logs[key];
+  const text = Math.round(ml).toLocaleString('it-IT');
+  return includeUnit ? `${text} ml` : text;
+}
+
+export function formatRelativeTime(timestamp, nowMs = Date.now()) {
+  if (!timestamp) return 'Nessuno';
+  const diffMin = Math.max(0, Math.floor((nowMs - timestamp) / 60000));
+  if (diffMin < 1) return 'Ora';
+  if (diffMin < 60) return `${diffMin} min fa`;
+  const h = Math.floor(diffMin / 60);
+  const m = diffMin % 60;
+  return m > 0 ? `${h}h ${m}m fa` : `${h}h fa`;
 }
 
 function parseTimeMinutes(hhmm, fallbackMin) {
@@ -199,507 +203,693 @@ function parseTimeMinutes(hhmm, fallbackMin) {
   return h * 60 + m;
 }
 
-export function getEffectiveDailyGoal(state, key = dateKey()) {
-  const entry = state.logs?.[key];
-  let base;
-  if (entry && Number.isFinite(entry.goalOverrideMl) && entry.goalOverrideMl >= 500) {
-    base = entry.goalOverrideMl;
-  } else if (entry && Number.isFinite(entry.goalMl) && entry.goalMl >= 500) {
-    base = entry.goalMl;
-  } else {
-    base = Math.max(500, state.dailyGoal);
-  }
-  const bonus = entry && Number.isFinite(entry.intensityBonusMl) && entry.intensityBonusMl > 0
-    ? entry.intensityBonusMl
-    : 0;
-  return base + bonus;
-}
-
-export function hasTodayIntensityBonus(state, key = dateKey()) {
-  const entry = state.logs?.[key];
-  return Boolean(entry && Number.isFinite(entry.intensityBonusMl) && entry.intensityBonusMl > 0);
-}
-
-export function toggleTodayIntensityBonus(state, bonusMl = 500) {
-  syncDayRollover(state);
-  const key = dateKey();
-  const entry = ensureDayEntry(state, key);
-  if (entry.intensityBonusMl > 0) {
-    delete entry.intensityBonusMl;
-  } else {
-    entry.intensityBonusMl = bonusMl;
-  }
-  saveData(state);
-  return hasTodayIntensityBonus(state, key);
-}
-
-export function updateBaseDailyGoal(state, nextMl) {
-  const clamped = Math.min(5000, Math.max(500, Math.round(nextMl)));
-  state.dailyGoal = clamped;
-  const today = dateKey();
-  if (state.logs?.[today]) {
-    state.logs[today].goalMl = clamped;
-  }
-  saveData(state);
-  return clamped;
-}
-
-export function getHydrationPace(state, nowDate = new Date()) {
-  const key = dateKey(nowDate);
-  const goalMl = getEffectiveDailyGoal(state, key);
-  const totalMl = getDayTotalMl(state, key);
-  if (totalMl >= goalMl) {
-    return { inWindow: false, reached: true, expectedMl: goalMl, totalMl, diffMl: totalMl - goalMl, behindMl: 0, status: 'reached' };
-  }
-
-  const wakeMin = parseTimeMinutes(state.settings?.wakeTime, 7 * 60 + 30);
-  const sleepMin = parseTimeMinutes(state.settings?.sleepTime, 23 * 60);
+/**
+ * Unica fonte di verità per la finestra di veglia (gestisce sia orari diurni sia overnight).
+ */
+function getAwakeWindowProgress(settings, nowDate) {
+  const wakeMin = parseTimeMinutes(settings?.wakeTime, 7 * 60 + 30);
+  const sleepMin = parseTimeMinutes(settings?.sleepTime, 23 * 60);
   const nowMin = nowDate.getHours() * 60 + nowDate.getMinutes();
 
-  let elapsedMin;
-  let spanMin;
   if (sleepMin > wakeMin) {
     if (nowMin < wakeMin || nowMin >= sleepMin) {
-      return { inWindow: false, reached: false, expectedMl: 0, totalMl, diffMl: 0, behindMl: 0, status: 'outside' };
+      return { inWindow: false, elapsedMin: -1, spanMin: sleepMin - wakeMin };
     }
-    elapsedMin = nowMin - wakeMin;
-    spanMin = sleepMin - wakeMin;
-  } else {
-    // Overnight window
-    spanMin = 24 * 60 - wakeMin + sleepMin;
-    if (nowMin >= wakeMin) {
-      elapsedMin = nowMin - wakeMin;
-    } else if (nowMin < sleepMin) {
-      elapsedMin = 24 * 60 - wakeMin + nowMin;
-    } else {
-      return { inWindow: false, reached: false, expectedMl: 0, totalMl, diffMl: 0, behindMl: 0, status: 'outside' };
-    }
+    return { inWindow: true, elapsedMin: nowMin - wakeMin, spanMin: sleepMin - wakeMin };
   }
 
-  if (spanMin < 60 || elapsedMin < 30) {
-    return { inWindow: false, reached: false, expectedMl: 0, totalMl, diffMl: 0, behindMl: 0, status: 'outside' };
+  const spanMin = 24 * 60 - wakeMin + sleepMin;
+  if (nowMin >= wakeMin) {
+    return { inWindow: true, elapsedMin: nowMin - wakeMin, spanMin };
   }
-
-  const fraction = Math.min(1, Math.max(0, elapsedMin / spanMin));
-  const expectedMl = Math.round((goalMl * fraction) / 50) * 50;
-  const diffMl = totalMl - expectedMl;
-  const behindMl = Math.max(0, expectedMl - totalMl);
-
-  return {
-    inWindow: true,
-    reached: false,
-    expectedMl,
-    totalMl,
-    diffMl,
-    behindMl,
-    status: behindMl >= 150 ? 'behind' : 'on-track'
-  };
-}
-
-export function getDayUrineChecks(state, key = dateKey()) {
-  const entry = state.logs?.[key];
-  if (!entry) return [];
-  if (Array.isArray(entry.urineChecks)) return entry.urineChecks;
-  if (entry.urineCheck) {
-    return [{
-      level: entry.urineCheck.id || entry.urineCheck.level,
-      label: entry.urineCheck.label,
-      timestamp: entry.urineCheck.timestamp,
-      hasSupplements: Boolean(entry.urineCheck.hasSupplements)
-    }];
+  if (nowMin < sleepMin) {
+    return { inWindow: true, elapsedMin: 24 * 60 - wakeMin + nowMin, spanMin };
   }
-  return [];
+  return { inWindow: false, elapsedMin: -1, spanMin };
 }
 
-export function getDayUrineCheck(state, key = dateKey()) {
-  const checks = getDayUrineChecks(state, key);
-  if (checks.length === 0) return null;
-  const last = checks[checks.length - 1];
-  const meta = getUrineCheckMeta(last.level);
-  return {
-    ...meta,
-    level: meta.id,
-    label: last.label || meta.name,
-    timestamp: last.timestamp,
-    hasSupplements: Boolean(last.hasSupplements)
-  };
-}
+/**
+ * Modulo profondo di dominio HydroPop.
+ * Incapsula stato, rollover di mezzanotte, persistenza (tutte e 3 le chiavi) e orologio dietro adapter.
+ */
+export function createHydrationStore({
+  storage = createBrowserStorageAdapter(),
+  clock = createSystemClock()
+} = {}) {
+  let state = loadData(storage, clock);
 
-export function getTodayHasSupplements(state, key = dateKey()) {
-  return getDayUrineChecks(state, key).some((c) => Boolean(c.hasSupplements));
-}
+  const todayKey = () => dateKey(clock.date());
+  const persist = () => saveData(state, storage, clock);
 
-export function saveUrineCheck(state, checkId, hasSupplements = false) {
-  syncDayRollover(state);
-  const key = dateKey();
-  const meta = getUrineCheckMeta(checkId);
-  const entry = ensureDayEntry(state, key);
-  const checks = getDayUrineChecks(state, key).slice();
-  checks.push({
-    level: meta.id,
-    label: meta.name,
-    timestamp: Date.now(),
-    hasSupplements: Boolean(hasSupplements)
-  });
-  entry.urineChecks = checks;
-  delete entry.urineCheck;
-  saveData(state);
-  return getDayUrineCheck(state, key);
-}
-
-export function snoozeUrinePrompt(hours = 2) {
-  try {
-    localStorage.setItem(URINE_SNOOZE_KEY, String(Date.now() + hours * 3600 * 1000));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-export function shouldShowUrinePrompt(state, nowDate = new Date()) {
-  const minsOfDay = nowDate.getHours() * 60 + nowDate.getMinutes();
-  const wakeMin = parseTimeMinutes(state.settings?.wakeTime, 7 * 60 + 30);
-  const sleepMin = parseTimeMinutes(state.settings?.sleepTime, 23 * 60);
-
-  let elapsedSinceWake = -1;
-  if (sleepMin > wakeMin) {
-    if (minsOfDay < wakeMin || minsOfDay >= sleepMin) return false;
-    elapsedSinceWake = minsOfDay - wakeMin;
-  } else {
-    if (minsOfDay >= wakeMin) {
-      elapsedSinceWake = minsOfDay - wakeMin;
-    } else if (minsOfDay < sleepMin) {
-      elapsedSinceWake = 24 * 60 - wakeMin + minsOfDay;
-    } else {
-      return false;
-    }
-  }
-
-  try {
-    const snoozeUntil = Number(localStorage.getItem(URINE_SNOOZE_KEY) || 0);
-    if (Date.now() < snoozeUntil) return false;
-  } catch {
-    // Ignore
-  }
-
-  const checks = getDayUrineChecks(state);
-  if (checks.length === 0) {
-    // Start prompting 60 min after user's configured wakeTime
-    return elapsedSinceWake >= 60;
-  }
-
-  const lastTs = checks[checks.length - 1].timestamp || 0;
-  return Date.now() - lastTs >= 3.5 * 3600 * 1000;
-}
-
-export function getAdaptiveGoalSuggestion(state, nowDate = new Date()) {
-  const key = dateKey(nowDate);
-  const entry = state.logs?.[key];
-  if (entry?.adaptiveDismissed) return null;
-
-  const effectiveGoal = getEffectiveDailyGoal(state, key);
-  const totalMl = getDayTotalMl(state, key);
-  const checks = getDayUrineChecks(state, key).filter((c) => !c.hasSupplements);
-  const dehydrationChecks = checks.filter((c) => DEHYDRATION_LEVELS.has(c.level));
-
-  if (dehydrationChecks.length > 0) {
-    const has75Pct = totalMl >= effectiveGoal * 0.75;
-    const hasAfter14 = dehydrationChecks.some((c) => new Date(c.timestamp).getHours() >= 14);
-    if (has75Pct || hasAfter14 || dehydrationChecks.length >= 2) {
-      return {
-        type: 'increase',
-        currentGoal: state.dailyGoal,
-        effectiveGoal,
-        totalMl,
-        suggestedBaseGoal: Math.min(5000, state.dailyGoal + 300),
-        suggestedTodayGoal: Math.min(6000, effectiveGoal + 300)
+  function ensureDayEntry(key = todayKey()) {
+    if (!state.logs[key]) {
+      state.logs[key] = {
+        totalMl: 0,
+        sips: [],
+        goalMl: Math.max(GOAL_LIMITS.MIN_BASE, state.dailyGoal)
       };
+    } else if (!Number.isFinite(state.logs[key].goalMl) || state.logs[key].goalMl < GOAL_LIMITS.MIN_BASE) {
+      state.logs[key].goalMl = Math.max(GOAL_LIMITS.MIN_BASE, state.dailyGoal);
     }
+    return state.logs[key];
   }
 
-  // Inverse logic: 3 consecutive days at 100% with only 'transparent' checks (and no dark checks)
-  let consecutiveTransparentDays = 0;
-  for (let i = 0; i < 3; i++) {
-    const d = new Date(nowDate);
-    d.setDate(nowDate.getDate() - i);
-    const dk = dateKey(d);
-    const dayGoal = getEffectiveDailyGoal(state, dk);
-    const dayTotal = getDayTotalMl(state, dk);
-    const dayChecks = getDayUrineChecks(state, dk).filter((c) => !c.hasSupplements);
-    const onlyTransparent =
-      dayChecks.length > 0 && dayChecks.every((c) => c.level === 'transparent');
-    if (dayTotal >= dayGoal && onlyTransparent) {
-      consecutiveTransparentDays++;
+  function applyRolloverIfNeeded() {
+    const today = todayKey();
+    if (state.lastActiveDate && state.lastActiveDate !== today) {
+      if (!state.logs[state.lastActiveDate]) {
+        state.logs[state.lastActiveDate] = {
+          totalMl: 0,
+          sips: [],
+          goalMl: Math.max(GOAL_LIMITS.MIN_BASE, state.dailyGoal)
+        };
+      }
+      state.lastActiveDate = today;
+      return true;
+    }
+    if (!state.lastActiveDate) {
+      state.lastActiveDate = today;
+    }
+    return false;
+  }
+
+  function getDayEntry(key = todayKey()) {
+    return state.logs[key] || { totalMl: 0, sips: [] };
+  }
+
+  function getDayLogs(key = todayKey()) {
+    return getDayEntry(key).sips || [];
+  }
+
+  function getDayTotalMl(key = todayKey()) {
+    const entry = getDayEntry(key);
+    if (typeof entry.totalMl === 'number') return entry.totalMl;
+    return sumEffectiveMl(entry.sips);
+  }
+
+  function getEffectiveDailyGoal(key = todayKey()) {
+    const entry = state.logs?.[key];
+    let base;
+    if (entry && Number.isFinite(entry.goalOverrideMl) && entry.goalOverrideMl >= GOAL_LIMITS.MIN_BASE) {
+      base = entry.goalOverrideMl;
+    } else if (entry && Number.isFinite(entry.goalMl) && entry.goalMl >= GOAL_LIMITS.MIN_BASE) {
+      base = entry.goalMl;
     } else {
-      break;
+      base = Math.max(GOAL_LIMITS.MIN_BASE, state.dailyGoal);
     }
+    const bonus =
+      entry && Number.isFinite(entry.intensityBonusMl) && entry.intensityBonusMl > 0
+        ? entry.intensityBonusMl
+        : 0;
+    return base + bonus;
   }
 
-  if (consecutiveTransparentDays >= 3 && state.dailyGoal > 1200) {
+  function hasTodayIntensityBonus(key = todayKey()) {
+    const entry = state.logs?.[key];
+    return Boolean(entry && Number.isFinite(entry.intensityBonusMl) && entry.intensityBonusMl > 0);
+  }
+
+  function getDayUrineChecks(key = todayKey()) {
+    const entry = state.logs?.[key];
+    if (!entry) return [];
+    if (Array.isArray(entry.urineChecks)) return entry.urineChecks;
+    if (entry.urineCheck) {
+      return [
+        {
+          level: entry.urineCheck.id || entry.urineCheck.level,
+          label: entry.urineCheck.label,
+          timestamp: entry.urineCheck.timestamp,
+          hasSupplements: Boolean(entry.urineCheck.hasSupplements)
+        }
+      ];
+    }
+    return [];
+  }
+
+  function getDayUrineCheck(key = todayKey()) {
+    const checks = getDayUrineChecks(key);
+    if (checks.length === 0) return null;
+    const last = checks[checks.length - 1];
+    const meta = getUrineCheckMeta(last.level);
     return {
-      type: 'decrease',
-      currentGoal: state.dailyGoal,
-      suggestedBaseGoal: Math.max(1000, state.dailyGoal - 250)
+      ...meta,
+      level: meta.id,
+      label: last.label || meta.name,
+      timestamp: last.timestamp,
+      hasSupplements: Boolean(last.hasSupplements)
     };
   }
 
-  return null;
-}
-
-export function applyAdaptiveGoalAction(state, action) {
-  const key = dateKey();
-  const entry = ensureDayEntry(state, key);
-  if (action === 'increase_base') {
-    state.dailyGoal = Math.min(5000, state.dailyGoal + 300);
-    entry.goalMl = state.dailyGoal;
-    delete entry.goalOverrideMl;
-    entry.adaptiveDismissed = true;
-  } else if (action === 'increase_today') {
-    const currentBase = entry.goalOverrideMl || entry.goalMl || state.dailyGoal;
-    entry.goalOverrideMl = Math.min(6000, currentBase + 300);
-    entry.adaptiveDismissed = true;
-  } else if (action === 'decrease_base') {
-    state.dailyGoal = Math.max(1000, state.dailyGoal - 250);
-    entry.goalMl = state.dailyGoal;
-    delete entry.goalOverrideMl;
-    entry.adaptiveDismissed = true;
-  } else {
-    entry.adaptiveDismissed = true;
+  function getTodayHasSupplements(key = todayKey()) {
+    return getDayUrineChecks(key).some((c) => Boolean(c.hasSupplements));
   }
-  saveData(state);
-}
 
-export function getLevelMeta(levelNum) {
-  return EVOLUTION_LEVELS.find((l) => l.level === Number(levelNum)) || EVOLUTION_LEVELS[0];
-}
-
-export function formatVolume(ml, unit = 'ml', includeUnit = true) {
-  if (unit === 'oz') {
-    const oz = Math.round((ml / 29.5735) * 10) / 10;
-    const text = oz.toLocaleString('it-IT', { maximumFractionDigits: 1 });
-    return includeUnit ? `${text} fl oz` : text;
-  }
-  const text = Math.round(ml).toLocaleString('it-IT');
-  return includeUnit ? `${text} ml` : text;
-}
-
-export function getDayEntry(state, key = dateKey()) {
-  return state.logs[key] || { totalMl: 0, sips: [] };
-}
-
-export function getDayLogs(state, key = dateKey()) {
-  return getDayEntry(state, key).sips || [];
-}
-
-export function getDayTotalMl(state, key = dateKey()) {
-  const entry = getDayEntry(state, key);
-  if (typeof entry.totalMl === 'number') return entry.totalMl;
-  return (entry.sips || []).reduce((sum, item) => sum + (item.effectiveMl ?? item.amountMl), 0);
-}
-
-/**
- * Controlla se è scattata la mezzanotte rispetto all'ultimo giorno attivo.
- * Il giorno precedente rimane salvato in state.logs[ieri], mentre Oggi riparte da 0 ml.
- */
-export function syncDayRollover(state) {
-  const today = dateKey();
-  if (state.lastActiveDate && state.lastActiveDate !== today) {
-    if (!state.logs[state.lastActiveDate]) {
-      state.logs[state.lastActiveDate] = { totalMl: 0, sips: [] };
+  function getHydrationPace(nowDate = clock.date()) {
+    const key = dateKey(nowDate);
+    const goalMl = getEffectiveDailyGoal(key);
+    const totalMl = getDayTotalMl(key);
+    if (totalMl >= goalMl) {
+      return {
+        inWindow: false,
+        reached: true,
+        expectedMl: goalMl,
+        totalMl,
+        diffMl: totalMl - goalMl,
+        behindMl: 0,
+        status: 'reached'
+      };
     }
-    state.lastActiveDate = today;
-    saveData(state);
-    return true;
-  }
-  return false;
-}
 
-/**
- * Calcola i completedDays (anche non consecutivi) in cui totalMl >= dailyGoal
- * e aggiorna unlockedLevel / selectedMascot se si raggiunge un nuovo traguardo.
- */
-export function getProgressionStats(state) {
-  let completedDays = 0;
-
-  for (const key of Object.keys(state.logs || {})) {
-    const total = getDayTotalMl(state, key);
-    const dayGoal = getEffectiveDailyGoal(state, key);
-    if (total >= dayGoal) {
-      completedDays += 1;
+    const win = getAwakeWindowProgress(state.settings, nowDate);
+    if (!win.inWindow || win.spanMin < 60 || win.elapsedMin < 30) {
+      return {
+        inWindow: false,
+        reached: false,
+        expectedMl: 0,
+        totalMl,
+        diffMl: 0,
+        behindMl: 0,
+        status: 'outside'
+      };
     }
-  }
 
-  let computedLevel = 0;
-  for (const lvl of EVOLUTION_LEVELS) {
-    if (completedDays >= lvl.daysRequired) {
-      computedLevel = lvl.level;
-    }
-  }
+    const fraction = Math.min(1, Math.max(0, win.elapsedMin / win.spanMin));
+    const expectedMl = Math.round((goalMl * fraction) / 50) * 50;
+    const diffMl = totalMl - expectedMl;
+    const behindMl = Math.max(0, expectedMl - totalMl);
 
-  const unlockedLevel = Math.max(state.unlockedLevel || 0, computedLevel);
-  const currentUnlockedMeta = getLevelMeta(unlockedLevel);
-  const nextLevel = EVOLUTION_LEVELS.find((l) => l.level === unlockedLevel + 1) || null;
-
-  let progressToNextPct = 100;
-  if (nextLevel) {
-    const prevReq = currentUnlockedMeta.daysRequired;
-    const span = Math.max(1, nextLevel.daysRequired - prevReq);
-    progressToNextPct = Math.min(100, Math.max(0, Math.round(((completedDays - prevReq) / span) * 100)));
-  }
-
-  return {
-    completedDays,
-    unlockedLevel,
-    currentUnlockedMeta,
-    nextLevel,
-    progressToNextPct
-  };
-}
-
-export function syncLevelUnlocks(state) {
-  const prevLevel = state.unlockedLevel || 0;
-  const stats = getProgressionStats(state);
-  if (stats.unlockedLevel > prevLevel) {
-    state.unlockedLevel = stats.unlockedLevel;
-    state.selectedMascot = stats.unlockedLevel;
-    saveData(state);
     return {
-      leveledUp: true,
-      newLevel: getLevelMeta(stats.unlockedLevel),
+      inWindow: true,
+      reached: false,
+      expectedMl,
+      totalMl,
+      diffMl,
+      behindMl,
+      status: behindMl >= 150 ? 'behind' : 'on-track'
+    };
+  }
+
+  function shouldShowUrinePrompt(nowDate = clock.date()) {
+    const win = getAwakeWindowProgress(state.settings, nowDate);
+    if (!win.inWindow) return false;
+
+    const nowMs = nowDate.getTime();
+    const snoozeUntil = Number(storage.getItem(URINE_SNOOZE_KEY) || 0);
+    if (nowMs < snoozeUntil) return false;
+
+    const checks = getDayUrineChecks(dateKey(nowDate));
+    if (checks.length === 0) {
+      return win.elapsedMin >= 60;
+    }
+
+    const lastTs = checks[checks.length - 1].timestamp || 0;
+    return nowMs - lastTs >= 3.5 * 3600 * 1000;
+  }
+
+  function getAdaptiveGoalSuggestion(nowDate = clock.date()) {
+    const key = dateKey(nowDate);
+    const entry = state.logs?.[key];
+    if (entry?.adaptiveDismissed) return null;
+
+    const effectiveGoal = getEffectiveDailyGoal(key);
+    const totalMl = getDayTotalMl(key);
+    const checks = getDayUrineChecks(key).filter((c) => !c.hasSupplements);
+    const dehydrationChecks = checks.filter((c) => DEHYDRATION_LEVELS.has(c.level));
+
+    if (dehydrationChecks.length > 0) {
+      const has75Pct = totalMl >= effectiveGoal * 0.75;
+      const hasAfter14 = dehydrationChecks.some((c) => new Date(c.timestamp).getHours() >= 14);
+      if (has75Pct || hasAfter14 || dehydrationChecks.length >= 2) {
+        return {
+          type: 'increase',
+          currentGoal: state.dailyGoal,
+          effectiveGoal,
+          totalMl,
+          suggestedBaseGoal: Math.min(GOAL_LIMITS.MAX_BASE, state.dailyGoal + 300),
+          suggestedTodayGoal: Math.min(GOAL_LIMITS.MAX_EFFECTIVE, effectiveGoal + 300)
+        };
+      }
+    }
+
+    let consecutiveTransparentDays = 0;
+    for (let i = 0; i < 3; i++) {
+      const d = new Date(nowDate);
+      d.setDate(nowDate.getDate() - i);
+      const dk = dateKey(d);
+      const dayGoal = getEffectiveDailyGoal(dk);
+      const dayTotal = getDayTotalMl(dk);
+      const dayChecks = getDayUrineChecks(dk).filter((c) => !c.hasSupplements);
+      const onlyTransparent =
+        dayChecks.length > 0 && dayChecks.every((c) => c.level === 'transparent');
+      if (dayTotal >= dayGoal && onlyTransparent) {
+        consecutiveTransparentDays++;
+      } else {
+        break;
+      }
+    }
+
+    if (consecutiveTransparentDays >= 3 && state.dailyGoal > 1200) {
+      return {
+        type: 'decrease',
+        currentGoal: state.dailyGoal,
+        suggestedBaseGoal: Math.max(GOAL_LIMITS.MIN_ADAPTIVE_BASE, state.dailyGoal - 250)
+      };
+    }
+
+    return null;
+  }
+
+  function getProgressionStats() {
+    let completedDays = 0;
+
+    for (const key of Object.keys(state.logs || {})) {
+      const total = getDayTotalMl(key);
+      const dayGoal = getEffectiveDailyGoal(key);
+      if (total >= dayGoal) {
+        completedDays += 1;
+      }
+    }
+
+    let computedLevel = 0;
+    for (const lvl of EVOLUTION_LEVELS) {
+      if (completedDays >= lvl.daysRequired) {
+        computedLevel = lvl.level;
+      }
+    }
+
+    const unlockedLevel = Math.max(state.unlockedLevel || 0, computedLevel);
+    const currentUnlockedMeta = getLevelMeta(unlockedLevel);
+    const nextLevel = EVOLUTION_LEVELS.find((l) => l.level === unlockedLevel + 1) || null;
+
+    let progressToNextPct = 100;
+    if (nextLevel) {
+      const prevReq = currentUnlockedMeta.daysRequired;
+      const span = Math.max(1, nextLevel.daysRequired - prevReq);
+      progressToNextPct = Math.min(100, Math.max(0, Math.round(((completedDays - prevReq) / span) * 100)));
+    }
+
+    return {
+      completedDays,
+      unlockedLevel,
+      currentUnlockedMeta,
+      nextLevel,
+      progressToNextPct
+    };
+  }
+
+  function getDaysWindow(weekOffset = 0) {
+    const safeOffset = Math.max(0, Math.floor(Number(weekOffset) || 0));
+    const weekdays = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
+    const today = clock.date();
+    const tKey = dateKey(today);
+    const endDate = new Date(today);
+    endDate.setDate(today.getDate() - safeOffset * 7);
+    const days = [];
+
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(endDate);
+      d.setDate(endDate.getDate() - i);
+      const key = dateKey(d);
+      const totalMl = getDayTotalMl(key);
+      const goalMl = getEffectiveDailyGoal(key);
+      const urineCheck = getDayUrineCheck(key);
+      days.push({
+        key,
+        dayShort: weekdays[d.getDay()],
+        dateLabel: d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }),
+        totalMl,
+        goalMl,
+        reached: totalMl >= goalMl,
+        isToday: key === tKey,
+        urineCheck
+      });
+    }
+
+    const rangeLabel =
+      safeOffset === 0
+        ? 'Ultimi 7 giorni'
+        : `${days[0].dateLabel} – ${days[days.length - 1].dateLabel}`;
+
+    return { days, rangeLabel, weekOffset: safeOffset, isCurrentWeek: safeOffset === 0 };
+  }
+
+  function calculateStreak() {
+    let streak = 0;
+    const today = clock.date();
+    const tKey = dateKey(today);
+
+    const todayReached = getDayTotalMl(tKey) >= getEffectiveDailyGoal(tKey);
+    const startOffset = todayReached ? 0 : 1;
+
+    for (let i = startOffset; i < 90; i++) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const dk = dateKey(d);
+      const total = getDayTotalMl(dk);
+      if (total >= getEffectiveDailyGoal(dk)) {
+        streak++;
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  /* ==================== COMANDI DI SCRITTURA (SINGLE WRITE-PATH) ==================== */
+
+  function syncDayRollover() {
+    if (applyRolloverIfNeeded()) {
+      persist();
+      return true;
+    }
+    return false;
+  }
+
+  function syncLevelUnlocks() {
+    const prevLevel = state.unlockedLevel || 0;
+    const stats = getProgressionStats();
+    if (stats.unlockedLevel > prevLevel) {
+      state.unlockedLevel = stats.unlockedLevel;
+      state.selectedMascot = stats.unlockedLevel;
+      persist();
+      return {
+        leveledUp: true,
+        newLevel: getLevelMeta(stats.unlockedLevel),
+        stats
+      };
+    }
+    return {
+      leveledUp: false,
+      newLevel: null,
       stats
     };
   }
-  return {
-    leveledUp: false,
-    newLevel: null,
-    stats
-  };
-}
 
-export function addDrinkLog(state, { amountMl, label, drinkId }) {
-  syncDayRollover(state);
-  const key = dateKey();
-  const drink = getDrinkMeta(drinkId || state.settings.selectedDrink);
-  const effectiveMl = Math.round(amountMl * drink.factor);
-  const now = Date.now();
-  const timeStr = new Date(now).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  function addDrink({ amountMl, label, drinkId }) {
+    applyRolloverIfNeeded();
+    const key = todayKey();
+    const drink = getDrinkMeta(drinkId || state.settings.selectedDrink);
+    const effectiveMl = Math.round(amountMl * drink.factor);
+    const now = clock.now();
+    const timeStr = new Date(now).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 
-  const sip = {
-    id: `log-${now}-${Math.random().toString(36).slice(2, 6)}`,
-    amountMl,
-    effectiveMl,
-    drinkId: drink.id,
-    label: label || drink.label,
-    time: timeStr,
-    timestamp: now
-  };
+    const sip = {
+      id: `log-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      amountMl,
+      effectiveMl,
+      drinkId: drink.id,
+      label: label || drink.label,
+      time: timeStr,
+      timestamp: now
+    };
 
-  const entry = ensureDayEntry(state, key);
-  entry.sips.push(sip);
-  entry.totalMl = entry.sips.reduce(
-    (sum, s) => sum + (s.effectiveMl ?? s.amountMl),
-    0
-  );
+    const entry = ensureDayEntry(key);
+    entry.sips.push(sip);
+    entry.totalMl = sumEffectiveMl(entry.sips);
 
-  saveData(state);
-  return sip;
-}
-
-export function undoLastLog(state) {
-  const key = dateKey();
-  const day = state.logs[key];
-  if (!day || !day.sips || day.sips.length === 0) return null;
-  const removed = day.sips.pop();
-  day.totalMl = day.sips.reduce((sum, s) => sum + (s.effectiveMl ?? s.amountMl), 0);
-  saveData(state);
-  return removed;
-}
-
-export function removeLogById(state, id, key = dateKey()) {
-  const day = state.logs[key];
-  if (!day || !day.sips) return null;
-  const idx = day.sips.findIndex((item) => item.id === id);
-  if (idx === -1) return null;
-  const [removed] = day.sips.splice(idx, 1);
-  day.totalMl = day.sips.reduce((sum, s) => sum + (s.effectiveMl ?? s.amountMl), 0);
-  saveData(state);
-  return removed;
-}
-
-export function getDaysWindow(state, weekOffset = 0) {
-  const safeOffset = Math.max(0, Math.floor(Number(weekOffset) || 0));
-  const weekdays = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
-  const today = new Date();
-  const todayKey = dateKey(today);
-  const endDate = new Date(today);
-  endDate.setDate(today.getDate() - safeOffset * 7);
-  const days = [];
-
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(endDate);
-    d.setDate(endDate.getDate() - i);
-    const key = dateKey(d);
-    const totalMl = getDayTotalMl(state, key);
-    const goalMl = getEffectiveDailyGoal(state, key);
-    const urineCheck = getDayUrineCheck(state, key);
-    days.push({
-      key,
-      dayShort: weekdays[d.getDay()],
-      dateLabel: d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }),
-      totalMl,
-      goalMl,
-      reached: totalMl >= goalMl,
-      isToday: key === todayKey,
-      urineCheck
-    });
+    persist();
+    return sip;
   }
 
-  const rangeLabel =
-    safeOffset === 0
-      ? 'Ultimi 7 giorni'
-      : `${days[0].dateLabel} – ${days[days.length - 1].dateLabel}`;
+  function undoLastDrink() {
+    applyRolloverIfNeeded();
+    const key = todayKey();
+    const day = state.logs[key];
+    if (!day || !day.sips || day.sips.length === 0) return null;
+    const removed = day.sips.pop();
+    day.totalMl = sumEffectiveMl(day.sips);
+    persist();
+    return removed;
+  }
 
-  return { days, rangeLabel, weekOffset: safeOffset, isCurrentWeek: safeOffset === 0 };
-}
+  function removeDrinkById(id, key = todayKey()) {
+    const day = state.logs[key];
+    if (!day || !day.sips) return null;
+    const idx = day.sips.findIndex((item) => item.id === id);
+    if (idx === -1) return null;
+    const [removed] = day.sips.splice(idx, 1);
+    day.totalMl = sumEffectiveMl(day.sips);
+    persist();
+    return removed;
+  }
 
-export function getLast7Days(state) {
-  return getDaysWindow(state, 0).days;
-}
+  function setSelectedDrink(drinkId) {
+    applyRolloverIfNeeded();
+    state.settings.selectedDrink = getDrinkMeta(drinkId).id;
+    persist();
+    return state.settings.selectedDrink;
+  }
 
-export function calculateStreak(state) {
-  let streak = 0;
-  const today = new Date();
-  const todayKey = dateKey(today);
-
-  const todayReached = getDayTotalMl(state, todayKey) >= getEffectiveDailyGoal(state, todayKey);
-  const startOffset = todayReached ? 0 : 1;
-
-  for (let i = startOffset; i < 90; i++) {
-    const d = new Date(today);
-    d.setDate(today.getDate() - i);
-    const dk = dateKey(d);
-    const total = getDayTotalMl(state, dk);
-    if (total >= getEffectiveDailyGoal(state, dk)) {
-      streak++;
-    } else {
-      break;
+  function updateSettings(patch = {}) {
+    applyRolloverIfNeeded();
+    if (typeof patch.smartReminders === 'boolean') {
+      state.settings.smartReminders = patch.smartReminders;
     }
+    if (typeof patch.wakeTime === 'string' && TIME_RE.test(patch.wakeTime)) {
+      state.settings.wakeTime = patch.wakeTime;
+    }
+    if (typeof patch.sleepTime === 'string' && TIME_RE.test(patch.sleepTime)) {
+      state.settings.sleepTime = patch.sleepTime;
+    }
+    if (patch.intervalMinutes !== undefined && VALID_INTERVALS.has(Number(patch.intervalMinutes))) {
+      state.settings.intervalMinutes = Number(patch.intervalMinutes);
+    }
+    if (typeof patch.soundEnabled === 'boolean') {
+      state.settings.soundEnabled = patch.soundEnabled;
+    }
+    if (typeof patch.theme === 'string' && VALID_THEMES.has(patch.theme)) {
+      state.settings.theme = patch.theme;
+    }
+    if (typeof patch.unit === 'string' && VALID_UNITS.has(patch.unit)) {
+      state.settings.unit = patch.unit;
+    }
+    if (patch.selectedDrink !== undefined) {
+      state.settings.selectedDrink = getDrinkMeta(patch.selectedDrink).id;
+    }
+    persist();
+    return state.settings;
   }
-  return streak;
-}
 
-export function calculateSmartGoal(weightKg, activity) {
-  const base = weightKg * 32;
-  const bonus = activity === 'active' ? 450 : activity === 'moderate' ? 200 : 0;
-  const rounded = Math.round((base + bonus) / 50) * 50;
-  return Math.min(3600, Math.max(1200, rounded));
-}
+  function updateProfile(patch = {}) {
+    applyRolloverIfNeeded();
+    if (typeof patch.name === 'string' && patch.name.trim()) {
+      state.profile.name = patch.name.trim().slice(0, 24);
+    }
+    if (patch.weightKg !== undefined) {
+      const w = Number(patch.weightKg);
+      if (Number.isFinite(w)) {
+        state.profile.weightKg = Math.min(160, Math.max(35, Math.round(w)));
+      }
+    }
+    if (typeof patch.activity === 'string' && VALID_ACTIVITIES.has(patch.activity)) {
+      state.profile.activity = patch.activity;
+    }
+    persist();
+    return state.profile;
+  }
 
-export function formatRelativeTime(timestamp) {
-  if (!timestamp) return 'Nessuno';
-  const diffMin = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
-  if (diffMin < 1) return 'Ora';
-  if (diffMin < 60) return `${diffMin} min fa`;
-  const h = Math.floor(diffMin / 60);
-  const m = diffMin % 60;
-  return m > 0 ? `${h}h ${m}m fa` : `${h}h fa`;
+  function selectMascot(levelNum) {
+    applyRolloverIfNeeded();
+    const num = Number(levelNum);
+    const prog = getProgressionStats();
+    const levelMeta = getLevelMeta(num);
+    if (!Number.isInteger(num) || num < 0 || num > prog.unlockedLevel) {
+      return { ok: false, levelMeta };
+    }
+    state.selectedMascot = num;
+    persist();
+    return { ok: true, levelMeta };
+  }
+
+  function setBaseDailyGoal(nextMl) {
+    applyRolloverIfNeeded();
+    const clamped = Math.min(GOAL_LIMITS.MAX_BASE, Math.max(GOAL_LIMITS.MIN_BASE, Math.round(nextMl)));
+    state.dailyGoal = clamped;
+    const today = todayKey();
+    if (state.logs?.[today]) {
+      state.logs[today].goalMl = clamped;
+    }
+    persist();
+    return clamped;
+  }
+
+  function applySmartLifestyleGoal({ weightKg, activity }) {
+    applyRolloverIfNeeded();
+    const w = Math.min(160, Math.max(35, Math.round(Number(weightKg))));
+    const act = VALID_ACTIVITIES.has(activity) ? activity : state.profile.activity;
+    state.profile.weightKg = w;
+    state.profile.activity = act;
+    const smartGoal = calculateSmartGoal(w, act);
+    setBaseDailyGoal(smartGoal);
+    const unlockResult = syncLevelUnlocks();
+    return { dailyGoal: state.dailyGoal, unlockResult };
+  }
+
+  function toggleTodayIntensityBonus(bonusMl = 500) {
+    applyRolloverIfNeeded();
+    const key = todayKey();
+    const entry = ensureDayEntry(key);
+    if (entry.intensityBonusMl > 0) {
+      delete entry.intensityBonusMl;
+    } else {
+      entry.intensityBonusMl = bonusMl;
+    }
+    persist();
+    return hasTodayIntensityBonus(key);
+  }
+
+  function saveUrineCheck(checkId, hasSupplements = false) {
+    applyRolloverIfNeeded();
+    const key = todayKey();
+    const meta = getUrineCheckMeta(checkId);
+    const entry = ensureDayEntry(key);
+    const checks = getDayUrineChecks(key).slice();
+    checks.push({
+      level: meta.id,
+      label: meta.name,
+      timestamp: clock.now(),
+      hasSupplements: Boolean(hasSupplements)
+    });
+    entry.urineChecks = checks;
+    delete entry.urineCheck;
+    persist();
+    return getDayUrineCheck(key);
+  }
+
+  function snoozeUrinePrompt(hours = 2) {
+    storage.setItem(URINE_SNOOZE_KEY, String(clock.now() + hours * 3600 * 1000));
+  }
+
+  function applyAdaptiveGoalAction(action) {
+    applyRolloverIfNeeded();
+    const key = todayKey();
+    const entry = ensureDayEntry(key);
+    if (action === 'increase_base') {
+      state.dailyGoal = Math.min(GOAL_LIMITS.MAX_BASE, state.dailyGoal + 300);
+      entry.goalMl = state.dailyGoal;
+      delete entry.goalOverrideMl;
+      entry.adaptiveDismissed = true;
+    } else if (action === 'increase_today') {
+      const currentBase = entry.goalOverrideMl || entry.goalMl || state.dailyGoal;
+      entry.goalOverrideMl = Math.min(GOAL_LIMITS.MAX_EFFECTIVE, currentBase + 300);
+      entry.adaptiveDismissed = true;
+    } else if (action === 'decrease_base') {
+      state.dailyGoal = Math.max(GOAL_LIMITS.MIN_ADAPTIVE_BASE, state.dailyGoal - 250);
+      entry.goalMl = state.dailyGoal;
+      delete entry.goalOverrideMl;
+      entry.adaptiveDismissed = true;
+    } else {
+      entry.adaptiveDismissed = true;
+    }
+    persist();
+  }
+
+  function saveCustomPreset({ label, ml, drinkId }) {
+    applyRolloverIfNeeded();
+    const cleanLabel = typeof label === 'string' ? label.trim().slice(0, 40) : '';
+    const cleanMl = Math.round(Number(ml));
+    if (!cleanLabel || !Number.isFinite(cleanMl) || cleanMl < 10 || cleanMl > 5000) return null;
+
+    if (!Array.isArray(state.customPresets)) {
+      state.customPresets = [];
+    }
+    const existingIdx = state.customPresets.findIndex(
+      (p) => p.label.toLowerCase() === cleanLabel.toLowerCase()
+    );
+    const entry = {
+      id: existingIdx >= 0 ? state.customPresets[existingIdx].id : `cp-${clock.now().toString(36)}`,
+      label: cleanLabel,
+      ml: cleanMl,
+      drinkId: getDrinkMeta(drinkId).id
+    };
+    if (existingIdx >= 0) {
+      state.customPresets.splice(existingIdx, 1);
+    }
+    state.customPresets.unshift(entry);
+    state.customPresets = state.customPresets.slice(0, 12);
+    persist();
+    return entry;
+  }
+
+  function removeCustomPreset(presetId) {
+    applyRolloverIfNeeded();
+    if (!Array.isArray(state.customPresets)) return;
+    state.customPresets = state.customPresets.filter((p) => p.id !== presetId);
+    persist();
+  }
+
+  function consumeSmartReminderIfDue() {
+    if (!state.settings?.smartReminders) return { due: false, pace: null };
+    const pace = getHydrationPace(clock.date());
+    if (!pace.inWindow || pace.status !== 'behind') return { due: false, pace };
+
+    const intervalMs = Math.max(60, Number(state.settings.intervalMinutes) || 90) * 60 * 1000;
+    const nowMs = clock.now();
+    const lastAt = Number(storage.getItem(LAST_REMINDER_KEY) || 0);
+    if (nowMs - lastAt < intervalMs) return { due: false, pace };
+
+    storage.setItem(LAST_REMINDER_KEY, String(nowMs));
+    return { due: true, pace };
+  }
+
+  function exportBackupJson() {
+    return serializeBackupJson(state, clock);
+  }
+
+  function importBackupJson(jsonText) {
+    const clean = parseBackupJson(jsonText, clock);
+    state = clean;
+    applyRolloverIfNeeded();
+    const unlockResult = syncLevelUnlocks();
+    if (!unlockResult.leveledUp) {
+      persist();
+    }
+    return state;
+  }
+
+  function reset() {
+    state = resetStorage(storage, clock);
+    return state;
+  }
+
+  return {
+    getState: () => state,
+    todayKey,
+    now: () => clock.now(),
+    getDayEntry,
+    getDayLogs,
+    getDayTotalMl,
+    getEffectiveDailyGoal,
+    hasTodayIntensityBonus,
+    getDayUrineChecks,
+    getDayUrineCheck,
+    getTodayHasSupplements,
+    getHydrationPace,
+    shouldShowUrinePrompt,
+    getAdaptiveGoalSuggestion,
+    getProgressionStats,
+    getDaysWindow,
+    calculateStreak,
+    syncDayRollover,
+    syncLevelUnlocks,
+    addDrink,
+    undoLastDrink,
+    removeDrinkById,
+    setSelectedDrink,
+    updateSettings,
+    updateProfile,
+    selectMascot,
+    setBaseDailyGoal,
+    applySmartLifestyleGoal,
+    toggleTodayIntensityBonus,
+    saveUrineCheck,
+    snoozeUrinePrompt,
+    applyAdaptiveGoalAction,
+    saveCustomPreset,
+    removeCustomPreset,
+    consumeSmartReminderIfDue,
+    exportBackupJson,
+    importBackupJson,
+    reset
+  };
 }

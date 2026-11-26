@@ -1,21 +1,10 @@
 import {
   DRINK_TYPES,
   URINE_CHECK_LEVELS,
-  calculateStreak,
   formatRelativeTime,
   formatVolume,
-  getAdaptiveGoalSuggestion,
-  getDayLogs,
-  getDayTotalMl,
-  getDayUrineCheck,
   getDrinkMeta,
-  getEffectiveDailyGoal,
-  getHydrationPace,
-  getLevelMeta,
-  getProgressionStats,
-  hasTodayIntensityBonus,
-  saveData,
-  shouldShowUrinePrompt
+  getLevelMeta
 } from '../state.js';
 import { computeFillY, getFaceBand, getFaceMarkup, getFaceScale, getFaceYOffset, renderMascotSVG } from '../mascots.js';
 import { attachMascotInteractions } from '../physics.js';
@@ -71,23 +60,24 @@ function renderQuickGridHtml(drinkId, unit) {
     .join('');
 }
 
-function computeTodayMetrics(state) {
+function computeTodayMetrics(store) {
+  const state = store.getState();
   const unit = state.settings.unit;
-  const goalMl = getEffectiveDailyGoal(state);
-  const todayLogs = getDayLogs(state);
-  const totalMl = getDayTotalMl(state);
+  const goalMl = store.getEffectiveDailyGoal();
+  const todayLogs = store.getDayLogs();
+  const totalMl = store.getDayTotalMl();
   const percent = Math.round((totalMl / goalMl) * 100);
   const remainingMl = Math.max(0, goalMl - totalMl);
   const surplusMl = Math.max(0, totalMl - goalMl);
-  const streak = calculateStreak(state);
+  const streak = store.calculateStreak();
   const lastLog = todayLogs[todayLogs.length - 1] || null;
   const selectedDrink = getDrinkMeta(state.settings.selectedDrink);
-  const todayCheck = getDayUrineCheck(state);
-  const suggestion = getAdaptiveGoalSuggestion(state);
-  const showPrompt = shouldShowUrinePrompt(state);
-  const pace = getHydrationPace(state);
-  const intensityActive = hasTodayIntensityBonus(state);
-  const prog = getProgressionStats(state);
+  const todayCheck = store.getDayUrineCheck();
+  const suggestion = store.getAdaptiveGoalSuggestion();
+  const showPrompt = store.shouldShowUrinePrompt();
+  const pace = store.getHydrationPace();
+  const intensityActive = store.hasTodayIntensityBonus();
+  const prog = store.getProgressionStats();
   const activeLvl = getLevelMeta(state.selectedMascot);
 
   const levelProgressText = prog.nextLevel
@@ -128,8 +118,9 @@ function computeTodayMetrics(state) {
   };
 }
 
-export function renderTodayView(mainEl, state, handlers) {
-  const m = computeTodayMetrics(state);
+export function renderTodayView(mainEl, store, handlers) {
+  const state = store.getState();
+  const m = computeTodayMetrics(store);
   const reached = m.percent >= 100;
 
   mainEl.innerHTML = `
@@ -211,7 +202,7 @@ export function renderTodayView(mainEl, state, handlers) {
             <span class="material-symbols-outlined icon-filled">schedule</span>
           </div>
           <div class="kpi-body">
-            <div class="kpi-value" id="today-last-sip">${escapeHtml(formatRelativeTime(m.lastLog?.timestamp))}</div>
+            <div class="kpi-value" id="today-last-sip">${escapeHtml(formatRelativeTime(m.lastLog?.timestamp, store.now()))}</div>
             <div class="kpi-label">Ultimo sorso</div>
           </div>
         </div>
@@ -439,16 +430,15 @@ export function renderTodayView(mainEl, state, handlers) {
 
   mainEl.querySelectorAll('[data-drink-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.settings.selectedDrink = btn.dataset.drinkId;
-      saveData(state);
+      const nextDrink = store.setSelectedDrink(btn.dataset.drinkId);
       mainEl.querySelectorAll('[data-drink-id]').forEach((chip) => {
-        const isSelected = chip.dataset.drinkId === state.settings.selectedDrink;
+        const isSelected = chip.dataset.drinkId === nextDrink;
         chip.classList.toggle('is-active', isSelected);
         chip.setAttribute('aria-checked', String(isSelected));
       });
       const quickGrid = mainEl.querySelector('#today-quick-grid');
       if (quickGrid) {
-        quickGrid.innerHTML = renderQuickGridHtml(state.settings.selectedDrink, state.settings.unit);
+        quickGrid.innerHTML = renderQuickGridHtml(nextDrink, store.getState().settings.unit);
         bindQuickButtons();
       }
     });
@@ -464,11 +454,12 @@ export function renderTodayView(mainEl, state, handlers) {
  * Aggiorna i valori e il livello del liquido in-place nella vista Oggi
  * evitando il reset della transizione SVG e delle onde continue.
  */
-export function updateTodayViewInPlace(mainEl, state, { addedEffectiveMl = 0, justReachedGoal = false } = {}) {
+export function updateTodayViewInPlace(mainEl, store, { addedEffectiveMl = 0, justReachedGoal = false } = {}) {
   const view = mainEl.querySelector('[data-view="oggi"]');
   if (!view) return false;
 
-  const m = computeTodayMetrics(state);
+  const state = store.getState();
+  const m = computeTodayMetrics(store);
   const reached = m.percent >= 100;
 
   const heroCard = view.querySelector('#today-hero-card');
@@ -537,7 +528,7 @@ export function updateTodayViewInPlace(mainEl, state, { addedEffectiveMl = 0, ju
   if (xpFill) xpFill.style.width = `${m.prog.progressToNextPct}%`;
 
   if (streakEl) streakEl.textContent = `${m.streak} ${m.streak === 1 ? 'giorno' : 'giorni'}`;
-  if (lastSipEl) lastSipEl.textContent = formatRelativeTime(m.lastLog?.timestamp);
+  if (lastSipEl) lastSipEl.textContent = formatRelativeTime(m.lastLog?.timestamp, store.now());
   if (sipsCountEl) sipsCountEl.textContent = `${m.todayLogs.length} ${m.todayLogs.length === 1 ? 'sorso' : 'sorsi'} oggi`;
 
   if (undoBtn && undoLabel) {
@@ -611,10 +602,10 @@ export function updateTodayViewInPlace(mainEl, state, { addedEffectiveMl = 0, ju
   return true;
 }
 
-export function refreshTodayLastSip(mainEl, state) {
+export function refreshTodayLastSip(mainEl, store) {
   const lastSipEl = mainEl?.querySelector('#today-last-sip');
   if (!lastSipEl) return;
-  const todayLogs = getDayLogs(state);
+  const todayLogs = store.getDayLogs();
   const lastLog = todayLogs[todayLogs.length - 1] || null;
-  lastSipEl.textContent = formatRelativeTime(lastLog?.timestamp);
+  lastSipEl.textContent = formatRelativeTime(lastLog?.timestamp, store.now());
 }

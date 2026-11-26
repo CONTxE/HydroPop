@@ -1,25 +1,19 @@
 /**
- * Modulo dedicato alla persistenza su localStorage (pronto per futura integrazione Supabase).
- * Struttura dati salvata:
- * {
- *   dailyGoal: number,
- *   logs: { [YYYY-MM-DD]: { totalMl: number, sips: Array<SipEntry> } },
- *   unlockedLevel: number (0..5),
- *   selectedMascot: number (0..5),
- *   profile: { name: string, weightKg: number, activity: string },
- *   settings: { unit, selectedDrink, smartReminders, wakeTime, sleepTime, intervalMinutes, soundEnabled },
- *   lastActiveDate: string (YYYY-MM-DD),
- *   lastSavedAt: number
- * }
+ * Modulo di persistenza, sanitizzazione e adapter (storage + clock).
+ * Mantiene piena retrocompatibilità con `hydropop_data_v3` e i backup JSON v3.
  */
 
-const STORAGE_KEY = 'hydropop_data_v3';
-const VALID_UNITS = new Set(['ml', 'oz']);
-const VALID_DRINKS = new Set(['water', 'tea', 'coca_zero', 'coffee']);
-const VALID_ACTIVITIES = new Set(['light', 'moderate', 'active']);
-const VALID_INTERVALS = new Set([60, 90, 120]);
-const VALID_THEMES = new Set(['system', 'light', 'dark']);
-const VALID_URINE_CHECKS = new Set([
+export const STORAGE_KEY = 'hydropop_data_v3';
+export const URINE_SNOOZE_KEY = 'hydropop_urine_snooze_until';
+export const LAST_REMINDER_KEY = 'hydropop_last_reminder_at';
+export const ALL_STORAGE_KEYS = [STORAGE_KEY, URINE_SNOOZE_KEY, LAST_REMINDER_KEY];
+
+export const VALID_UNITS = new Set(['ml', 'oz']);
+export const VALID_DRINKS = new Set(['water', 'tea', 'coca_zero', 'coffee']);
+export const VALID_ACTIVITIES = new Set(['light', 'moderate', 'active']);
+export const VALID_INTERVALS = new Set([60, 90, 120]);
+export const VALID_THEMES = new Set(['system', 'light', 'dark']);
+export const VALID_URINE_CHECKS = new Set([
   'transparent',
   'pale_straw',
   'light_yellow',
@@ -27,8 +21,80 @@ const VALID_URINE_CHECKS = new Set([
   'amber',
   'brown'
 ]);
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function createSystemClock() {
+  return {
+    now: () => Date.now(),
+    date: () => new Date()
+  };
+}
+
+export function createFixedClock(initialDateOrMs) {
+  let currentMs = initialDateOrMs instanceof Date ? initialDateOrMs.getTime() : Number(initialDateOrMs);
+  if (!Number.isFinite(currentMs)) currentMs = Date.now();
+  return {
+    now: () => currentMs,
+    date: () => new Date(currentMs),
+    set: (nextDateOrMs) => {
+      currentMs = nextDateOrMs instanceof Date ? nextDateOrMs.getTime() : Number(nextDateOrMs);
+    },
+    advance: (deltaMs) => {
+      currentMs += Number(deltaMs) || 0;
+    }
+  };
+}
+
+export function createMemoryStorageAdapter(initial = {}) {
+  const map = new Map(Object.entries(initial).map(([k, v]) => [k, String(v)]));
+  return {
+    getItem(key) {
+      return map.has(key) ? map.get(key) : null;
+    },
+    setItem(key, value) {
+      map.set(key, String(value));
+    },
+    removeItem(key) {
+      map.delete(key);
+    },
+    keys() {
+      return Array.from(map.keys());
+    }
+  };
+}
+
+export function createBrowserStorageAdapter(storageObj = globalThis.localStorage) {
+  if (!storageObj) {
+    return createMemoryStorageAdapter();
+  }
+  return {
+    getItem(key) {
+      try {
+        return storageObj.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    setItem(key, value) {
+      try {
+        storageObj.setItem(key, String(value));
+      } catch {
+        // Ignore storage quota errors
+      }
+    },
+    removeItem(key) {
+      try {
+        storageObj.removeItem(key);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  };
+}
+
+const defaultClock = createSystemClock();
 
 function isPlainObject(val) {
   return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
@@ -41,7 +107,18 @@ function isValidDateKey(key) {
   return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
 }
 
-function sanitizeSip(rawSip, idx) {
+export function sumEffectiveMl(sips) {
+  return (sips || []).reduce((sum, item) => sum + (item.effectiveMl ?? item.amountMl), 0);
+}
+
+export function dateKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function sanitizeSip(rawSip, idx, clock = defaultClock) {
   if (!isPlainObject(rawSip)) return null;
   const amountMl = Math.round(Number(rawSip.amountMl));
   const rawEffective = rawSip.effectiveMl !== undefined ? Math.round(Number(rawSip.effectiveMl)) : amountMl;
@@ -54,9 +131,10 @@ function sanitizeSip(rawSip, idx) {
     typeof rawSip.label === 'string' && rawSip.label.trim()
       ? rawSip.label.trim().slice(0, 40)
       : 'Acqua';
-  const timestamp = Number.isFinite(Number(rawSip.timestamp)) && Number(rawSip.timestamp) > 0
-    ? Number(rawSip.timestamp)
-    : Date.now();
+  const timestamp =
+    Number.isFinite(Number(rawSip.timestamp)) && Number(rawSip.timestamp) > 0
+      ? Number(rawSip.timestamp)
+      : clock.now();
   const time =
     typeof rawSip.time === 'string' && TIME_RE.test(rawSip.time)
       ? rawSip.time
@@ -69,14 +147,7 @@ function sanitizeSip(rawSip, idx) {
   return { id, amountMl, effectiveMl, drinkId, label, time, timestamp };
 }
 
-export function dateKey(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-export function createDefaultData() {
+export function createDefaultData(clock = defaultClock) {
   return {
     dailyGoal: 2500,
     logs: {},
@@ -97,43 +168,44 @@ export function createDefaultData() {
       soundEnabled: true,
       theme: 'system'
     },
-    lastActiveDate: dateKey(),
-    lastSavedAt: Date.now(),
+    lastActiveDate: dateKey(clock.date()),
+    lastSavedAt: clock.now(),
     customPresets: []
   };
 }
 
-function sanitizeUrineCheckItem(rawCheck) {
+function sanitizeUrineCheckItem(rawCheck, clock = defaultClock) {
   if (!isPlainObject(rawCheck)) return null;
   const level = rawCheck.level || rawCheck.id;
   if (!VALID_URINE_CHECKS.has(level)) return null;
-  const label = typeof rawCheck.label === 'string' && rawCheck.label.trim()
-    ? rawCheck.label.trim().slice(0, 40)
-    : level;
+  const label =
+    typeof rawCheck.label === 'string' && rawCheck.label.trim()
+      ? rawCheck.label.trim().slice(0, 40)
+      : level;
   const timestamp =
     Number.isFinite(Number(rawCheck.timestamp)) && Number(rawCheck.timestamp) > 0
       ? Number(rawCheck.timestamp)
-      : Date.now();
+      : clock.now();
   const hasSupplements = Boolean(rawCheck.hasSupplements);
   return { level, label, timestamp, hasSupplements };
 }
 
-function sanitizeUrineChecksList(dayVal) {
+function sanitizeUrineChecksList(dayVal, clock = defaultClock) {
   const list = [];
   if (Array.isArray(dayVal.urineChecks)) {
     for (let i = 0; i < dayVal.urineChecks.length && list.length < 50; i++) {
-      const clean = sanitizeUrineCheckItem(dayVal.urineChecks[i]);
+      const clean = sanitizeUrineCheckItem(dayVal.urineChecks[i], clock);
       if (clean) list.push(clean);
     }
   } else if (dayVal.urineCheck) {
-    const legacy = sanitizeUrineCheckItem(dayVal.urineCheck);
+    const legacy = sanitizeUrineCheckItem(dayVal.urineCheck, clock);
     if (legacy) list.push(legacy);
   }
   return list;
 }
 
-function sanitizeLoadedData(raw) {
-  const defaults = createDefaultData();
+export function sanitizeLoadedData(raw, clock = defaultClock) {
+  const defaults = createDefaultData(clock);
   if (!isPlainObject(raw)) return defaults;
 
   const parsedGoal = Number(raw.dailyGoal);
@@ -156,11 +228,11 @@ function sanitizeLoadedData(raw) {
       const rawSips = Array.isArray(dayVal.sips) ? dayVal.sips : [];
       const sips = [];
       for (let i = 0; i < rawSips.length && sips.length < 500; i++) {
-        const cleanSip = sanitizeSip(rawSips[i], i);
+        const cleanSip = sanitizeSip(rawSips[i], i, clock);
         if (cleanSip) sips.push(cleanSip);
       }
-      const totalMl = sips.reduce((sum, s) => sum + (s.effectiveMl ?? s.amountMl), 0);
-      const urineChecks = sanitizeUrineChecksList(dayVal);
+      const totalMl = sumEffectiveMl(sips);
+      const urineChecks = sanitizeUrineChecksList(dayVal, clock);
       const dayEntry = { totalMl, sips };
       if (urineChecks.length > 0) dayEntry.urineChecks = urineChecks;
       const snapGoalNum = Number(dayVal.goalMl);
@@ -228,12 +300,12 @@ function sanitizeLoadedData(raw) {
   const lastActiveDate =
     typeof raw.lastActiveDate === 'string' && isValidDateKey(raw.lastActiveDate)
       ? raw.lastActiveDate
-      : dateKey();
+      : dateKey(clock.date());
 
   const lastSavedAt =
     Number.isFinite(Number(raw.lastSavedAt)) && Number(raw.lastSavedAt) > 0
       ? Number(raw.lastSavedAt)
-      : Date.now();
+      : clock.now();
 
   const customPresets = [];
   if (Array.isArray(raw.customPresets)) {
@@ -266,47 +338,48 @@ function sanitizeLoadedData(raw) {
   };
 }
 
-export function loadData() {
+export function loadData(storage = createBrowserStorageAdapter(), clock = defaultClock) {
   try {
-    const text = localStorage.getItem(STORAGE_KEY);
+    const text = storage.getItem(STORAGE_KEY);
     if (!text) {
-      const initial = createDefaultData();
-      saveData(initial);
+      const initial = createDefaultData(clock);
+      saveData(initial, storage, clock);
       return initial;
     }
-    return sanitizeLoadedData(JSON.parse(text));
+    return sanitizeLoadedData(JSON.parse(text), clock);
   } catch {
-    return createDefaultData();
+    return createDefaultData(clock);
   }
 }
 
-export function saveData(data) {
-  data.lastSavedAt = Date.now();
-  data.lastActiveDate = dateKey();
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  } catch {
-    // Ignore storage quota errors
-  }
+/**
+ * Persiste lo stato su storage senza sovrascrivere `lastActiveDate`,
+ * così il rollover di mezzanotte resta sotto il controllo esclusivo dello store.
+ */
+export function saveData(data, storage = createBrowserStorageAdapter(), clock = defaultClock) {
+  data.lastSavedAt = clock.now();
+  storage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
-export function resetData() {
-  const fresh = createDefaultData();
-  saveData(fresh);
+export function resetStorage(storage = createBrowserStorageAdapter(), clock = defaultClock) {
+  storage.removeItem(URINE_SNOOZE_KEY);
+  storage.removeItem(LAST_REMINDER_KEY);
+  const fresh = createDefaultData(clock);
+  saveData(fresh, storage, clock);
   return fresh;
 }
 
-export function exportBackupJson(data) {
+export function exportBackupJson(data, clock = defaultClock) {
   const payload = {
     app: 'HydroPop',
     version: 3,
-    exportedAt: new Date().toISOString(),
+    exportedAt: clock.date().toISOString(),
     data
   };
   return JSON.stringify(payload, null, 2);
 }
 
-export function importBackupJson(jsonText) {
+export function parseBackupJson(jsonText, clock = defaultClock) {
   if (typeof jsonText !== 'string' || !jsonText.trim()) {
     throw new Error('Il file selezionato è vuoto. Scegli un backup JSON esportato da HydroPop.');
   }
@@ -331,7 +404,5 @@ export function importBackupJson(jsonText) {
     throw new Error('Backup incompleto: mancano lo storico o l’obiettivo giornaliero.');
   }
 
-  const clean = sanitizeLoadedData(candidate);
-  saveData(clean);
-  return clean;
+  return sanitizeLoadedData(candidate, clock);
 }

@@ -1,15 +1,7 @@
 import {
   DRINK_TYPES,
-  dateKey,
-  exportBackupJson,
   formatVolume,
-  getLevelMeta,
-  getProgressionStats,
-  importBackupJson,
-  saveData,
-  syncDayRollover,
-  syncLevelUnlocks,
-  updateBaseDailyGoal
+  getLevelMeta
 } from '../state.js';
 import { playBloop } from '../audio.js';
 import { escapeHtml, formatTime } from '../utils/format.js';
@@ -20,7 +12,8 @@ const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB guard against malformed oversi
 const GOAL_MIN = 1000;
 const GOAL_MAX = 4500;
 
-export function renderSettingsView(mainEl, state, handlers) {
+export function renderSettingsView(mainEl, store, handlers) {
+  const state = store.getState();
   const { settings, profile } = state;
   const unit = settings.unit;
   const glassesApprox = Math.max(1, Math.round(state.dailyGoal / 250));
@@ -29,7 +22,7 @@ export function renderSettingsView(mainEl, state, handlers) {
     moderate: 'Attività moderata',
     active: 'Attività intensa'
   };
-  const prog = getProgressionStats(state);
+  const prog = store.getProgressionStats();
   const sliderMin = Math.min(GOAL_MIN, state.dailyGoal);
   const sliderMax = Math.max(GOAL_MAX, state.dailyGoal);
 
@@ -352,27 +345,27 @@ export function renderSettingsView(mainEl, state, handlers) {
 
   const updateGoal = (nextMl) => {
     const rounded = Math.round(nextMl / 50) * 50;
-    updateBaseDailyGoal(state, rounded);
-    syncLevelUnlocks(state);
+    store.setBaseDailyGoal(rounded);
+    store.syncLevelUnlocks();
     handlers.onRefresh();
   };
 
-  mainEl.querySelector('#btn-goal-dec')?.addEventListener('click', () => updateGoal(state.dailyGoal - 100));
-  mainEl.querySelector('#btn-goal-inc')?.addEventListener('click', () => updateGoal(state.dailyGoal + 100));
+  mainEl.querySelector('#btn-goal-dec')?.addEventListener('click', () => updateGoal(store.getState().dailyGoal - 100));
+  mainEl.querySelector('#btn-goal-inc')?.addEventListener('click', () => updateGoal(store.getState().dailyGoal + 100));
 
   const rangeEl = mainEl.querySelector('#settings-goal-range');
   rangeEl?.addEventListener('input', (e) => {
-    updateBaseDailyGoal(state, Number(e.target.value));
+    const nextGoal = store.setBaseDailyGoal(Number(e.target.value));
     const valEl = mainEl.querySelector('#settings-goal-val');
     const glassesEl = mainEl.querySelector('#settings-goal-glasses');
-    if (valEl) valEl.textContent = formatVolume(state.dailyGoal, state.settings.unit, false);
+    if (valEl) valEl.textContent = formatVolume(nextGoal, store.getState().settings.unit, false);
     if (glassesEl) {
-      const g = Math.max(1, Math.round(state.dailyGoal / 250));
+      const g = Math.max(1, Math.round(nextGoal / 250));
       glassesEl.textContent = `circa ${g} ${g === 1 ? 'bicchiere' : 'bicchieri'} da 250 ml`;
     }
   });
   rangeEl?.addEventListener('change', () => {
-    syncLevelUnlocks(state);
+    store.syncLevelUnlocks();
     handlers.onRefresh();
   });
 
@@ -381,8 +374,7 @@ export function renderSettingsView(mainEl, state, handlers) {
 
   mainEl.querySelector('#toggle-reminders')?.addEventListener('change', async (e) => {
     const enabled = e.target.checked;
-    state.settings.smartReminders = enabled;
-    saveData(state);
+    store.updateSettings({ smartReminders: enabled });
     if (enabled && 'Notification' in window && Notification.permission === 'default') {
       const perm = await Notification.requestPermission().catch(() => 'denied');
       showToast(perm === 'granted' ? 'Promemoria attivati' : 'Promemoria salvati (notifiche browser disattivate)');
@@ -393,30 +385,27 @@ export function renderSettingsView(mainEl, state, handlers) {
 
   mainEl.querySelector('#input-wake')?.addEventListener('change', (e) => {
     if (e.target.value) {
-      state.settings.wakeTime = e.target.value;
-      saveData(state);
+      store.updateSettings({ wakeTime: e.target.value });
     }
   });
   mainEl.querySelector('#input-sleep')?.addEventListener('change', (e) => {
     if (e.target.value) {
-      state.settings.sleepTime = e.target.value;
-      saveData(state);
+      store.updateSettings({ sleepTime: e.target.value });
     }
   });
 
   mainEl.querySelectorAll('[data-interval]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.settings.intervalMinutes = Number(btn.dataset.interval);
-      saveData(state);
+      const updated = store.updateSettings({ intervalMinutes: Number(btn.dataset.interval) });
       handlers.onRefresh();
-      showToast(`Intervallo aggiornato: ogni ${state.settings.intervalMinutes} min`);
+      showToast(`Intervallo aggiornato: ogni ${updated.intervalMinutes} min`);
     });
   });
 
   mainEl.querySelector('#btn-test-sound')?.addEventListener('click', () => {
     playBloop(true);
     showToast(
-      state.settings.soundEnabled
+      store.getState().settings.soundEnabled
         ? 'Anteprima suono riprodotta'
         : 'Anteprima suono (suoni interattivi disattivati)'
     );
@@ -425,53 +414,47 @@ export function renderSettingsView(mainEl, state, handlers) {
   mainEl.querySelectorAll('[data-mascot-level]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const lvlNum = Number(btn.dataset.mascotLevel);
-      const unlocked = btn.dataset.unlocked === 'true';
-      const chosen = getLevelMeta(lvlNum);
-      if (!unlocked) {
-        showToast(`Bloccata: completa ${chosen.hint.toLowerCase()}.`);
+      const { ok, levelMeta } = store.selectMascot(lvlNum);
+      if (!ok) {
+        showToast(`Bloccata: completa ${levelMeta.hint.toLowerCase()}.`);
         return;
       }
-      state.selectedMascot = lvlNum;
-      saveData(state);
       handlers.onRefresh();
-      showToast(`Mascotte "${chosen.name}" selezionata`);
+      showToast(`Mascotte "${levelMeta.name}" selezionata`);
     });
   });
 
   mainEl.querySelectorAll('[data-theme-opt]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.settings.theme = btn.dataset.themeOpt;
-      saveData(state);
-      handlers.onThemeChange?.(state.settings.theme);
+      const updated = store.updateSettings({ theme: btn.dataset.themeOpt });
+      handlers.onThemeChange?.(updated.theme);
       handlers.onRefresh();
       const labels = { system: 'Sistema', light: 'Chiaro', dark: 'Scuro' };
-      showToast(`Tema impostato su ${labels[state.settings.theme] || 'Sistema'}`);
+      showToast(`Tema impostato su ${labels[updated.theme] || 'Sistema'}`);
     });
   });
 
   mainEl.querySelectorAll('[data-unit]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.settings.unit = btn.dataset.unit;
-      saveData(state);
+      const updated = store.updateSettings({ unit: btn.dataset.unit });
       handlers.onRefresh();
-      showToast(`Unità impostata su ${state.settings.unit === 'oz' ? 'fl oz' : 'ml'}`);
+      showToast(`Unità impostata su ${updated.unit === 'oz' ? 'fl oz' : 'ml'}`);
     });
   });
 
   mainEl.querySelector('#toggle-sound')?.addEventListener('change', (e) => {
-    state.settings.soundEnabled = e.target.checked;
-    saveData(state);
+    const updated = store.updateSettings({ soundEnabled: e.target.checked });
     handlers.onRefresh();
-    showToast(state.settings.soundEnabled ? 'Suoni interattivi attivati' : 'Suoni interattivi disattivati');
+    showToast(updated.soundEnabled ? 'Suoni interattivi attivati' : 'Suoni interattivi disattivati');
   });
 
   mainEl.querySelector('#btn-export-backup')?.addEventListener('click', () => {
-    const json = exportBackupJson(state);
+    const json = store.exportBackupJson();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `hydropop-backup-${dateKey()}.json`;
+    a.download = `hydropop-backup-${store.todayKey()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -492,10 +475,8 @@ export function renderSettingsView(mainEl, state, handlers) {
         throw new Error('File troppo grande (massimo 2 MB). Seleziona un backup JSON di HydroPop.');
       }
       const text = await file.text();
-      const imported = importBackupJson(text);
-      syncDayRollover(imported);
-      syncLevelUnlocks(imported);
-      handlers.onStateReplaced(imported);
+      store.importBackupJson(text);
+      handlers.onStateReplaced();
       showToast('Backup importato correttamente');
     } catch (err) {
       showToast(err?.message || 'Impossibile leggere il file JSON selezionato.', 'error');

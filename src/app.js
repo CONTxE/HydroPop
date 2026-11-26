@@ -1,23 +1,8 @@
 import {
-  addDrinkLog,
-  applyAdaptiveGoalAction,
-  dateKey,
+  createHydrationStore,
   formatVolume,
-  getAdaptiveGoalSuggestion,
-  getDayTotalMl,
   getDrinkMeta,
-  getEffectiveDailyGoal,
-  getHydrationPace,
-  getTodayHasSupplements,
-  getUrineCheckMeta,
-  loadData,
-  saveUrineCheck,
-  shouldShowUrinePrompt,
-  snoozeUrinePrompt,
-  syncDayRollover,
-  syncLevelUnlocks,
-  toggleTodayIntensityBonus,
-  undoLastLog
+  getUrineCheckMeta
 } from './state.js';
 import { playBloop, playGoalCelebration, playLevelUp, playUndoTick } from './audio.js';
 import { initLiquidPhysics, pulseLiquid, requestMotionPermissionIfNeeded, setPhysicsActive } from './physics.js';
@@ -35,13 +20,13 @@ import { refreshTodayLastSip, renderTodayView, updateTodayViewInPlace } from './
 import { renderHistoryView } from './views/history.js';
 import { renderSettingsView } from './views/settings.js';
 
-let state = loadData();
-syncDayRollover(state);
-syncLevelUnlocks(state);
+const store = createHydrationStore();
+store.syncDayRollover();
+store.syncLevelUnlocks();
 initLiquidPhysics();
 
 let currentTab = 'oggi';
-let selectedHistoryDayKey = dateKey();
+let selectedHistoryDayKey = store.todayKey();
 let historyWeekOffset = 0;
 let deferredInstallPrompt = null;
 let lastAddTimestamp = 0;
@@ -49,14 +34,13 @@ let pendingQuickRehydrate = null;
 let motionPermissionRequested = false;
 
 const ADD_TAP_COOLDOWN_MS = 220;
-const LAST_REMINDER_KEY = 'hydropop_last_reminder_at';
 
 const darkMediaQuery =
   typeof window !== 'undefined' && window.matchMedia
     ? window.matchMedia('(prefers-color-scheme: dark)')
     : null;
 
-function applyTheme(themePref = state.settings?.theme || 'system') {
+function applyTheme(themePref = store.getState().settings?.theme || 'system') {
   const prefersDark = Boolean(darkMediaQuery && darkMediaQuery.matches);
   const resolved = themePref === 'dark' || (themePref === 'system' && prefersDark) ? 'dark' : 'light';
   document.documentElement.dataset.theme = resolved;
@@ -67,7 +51,7 @@ function applyTheme(themePref = state.settings?.theme || 'system') {
 }
 
 darkMediaQuery?.addEventListener?.('change', () => {
-  if ((state.settings?.theme || 'system') === 'system') {
+  if ((store.getState().settings?.theme || 'system') === 'system') {
     applyTheme('system');
   }
 });
@@ -108,20 +92,21 @@ function handleAddWater(amountMl, presetLabel, overrideDrinkId = null) {
   }
   lastAddTimestamp = now;
 
-  const prevTotal = getDayTotalMl(state);
+  const state = store.getState();
+  const prevTotal = store.getDayTotalMl();
   const drink = getDrinkMeta(overrideDrinkId || state.settings.selectedDrink);
-  const entry = addDrinkLog(state, {
+  const entry = store.addDrink({
     amountMl,
     drinkId: drink.id,
     label: presetLabel || drink.label
   });
 
-  const newTotal = getDayTotalMl(state);
-  const goal = getEffectiveDailyGoal(state);
+  const newTotal = store.getDayTotalMl();
+  const goal = store.getEffectiveDailyGoal();
   const justReachedGoal = prevTotal < goal && newTotal >= goal;
-  const unlockResult = syncLevelUnlocks(state);
+  const unlockResult = store.syncLevelUnlocks();
 
-  const soundOn = Boolean(state.settings.soundEnabled);
+  const soundOn = Boolean(store.getState().settings.soundEnabled);
   if (unlockResult.leveledUp) {
     playLevelUp(soundOn);
   } else if (justReachedGoal) {
@@ -131,9 +116,9 @@ function handleAddWater(amountMl, presetLabel, overrideDrinkId = null) {
   }
 
   const hadSuggestion = Boolean(document.getElementById('adaptive-goal-card'));
-  const hasSuggestionNow = Boolean(getAdaptiveGoalSuggestion(state));
+  const hasSuggestionNow = Boolean(store.getAdaptiveGoalSuggestion());
   const hadPrompt = Boolean(document.getElementById('urine-prompt-banner'));
-  const hasPromptNow = shouldShowUrinePrompt(state);
+  const hasPromptNow = store.shouldShowUrinePrompt();
 
   // Re-render completely if mascot changed, or adaptive/prompt cards appeared/disappeared
   const updatedInPlace =
@@ -141,7 +126,7 @@ function handleAddWater(amountMl, presetLabel, overrideDrinkId = null) {
     hadSuggestion === hasSuggestionNow &&
     hadPrompt === hasPromptNow &&
     currentTab === 'oggi' &&
-    updateTodayViewInPlace(mainEl, state, {
+    updateTodayViewInPlace(mainEl, store, {
       addedEffectiveMl: entry.effectiveMl,
       justReachedGoal
     });
@@ -166,7 +151,7 @@ function handleAddWater(amountMl, presetLabel, overrideDrinkId = null) {
     requestMotionPermissionIfNeeded();
   }
 
-  const addedText = formatVolume(entry.effectiveMl, state.settings.unit);
+  const addedText = formatVolume(entry.effectiveMl, store.getState().settings.unit);
   if (unlockResult.leveledUp) {
     openLevelUnlockModal(unlockResult.newLevel);
   } else if (justReachedGoal) {
@@ -177,19 +162,20 @@ function handleAddWater(amountMl, presetLabel, overrideDrinkId = null) {
 }
 
 function handleUndoSip() {
-  const removed = undoLastLog(state);
+  const removed = store.undoLastDrink();
   if (!removed) return;
 
-  playUndoTick(Boolean(state.settings.soundEnabled));
-  const updatedInPlace = currentTab === 'oggi' && updateTodayViewInPlace(mainEl, state);
+  const { settings } = store.getState();
+  playUndoTick(Boolean(settings.soundEnabled));
+  const updatedInPlace = currentTab === 'oggi' && updateTodayViewInPlace(mainEl, store);
   if (!updatedInPlace) render();
 
   pulseLiquid(0.65);
-  showToast(`Rimosso ultimo sorso (-${formatVolume(removed.effectiveMl, state.settings.unit)})`);
+  showToast(`Rimosso ultimo sorso (-${formatVolume(removed.effectiveMl, settings.unit)})`);
 }
 
 function handleOpenEvolution() {
-  openEvolutionModal(state, {
+  openEvolutionModal(store, {
     onSelectMascot: (lvl) => {
       render();
       showToast(`Mascotte "${lvl.name}" selezionata`);
@@ -198,14 +184,14 @@ function handleOpenEvolution() {
 }
 
 function handleOpenUrineCheck() {
-  openUrineCheckModal(state, {
+  openUrineCheckModal(store, {
     onConfirm: ({ level, hasSupplements }) => {
       pendingQuickRehydrate = null;
-      saveUrineCheck(state, level.id, hasSupplements);
+      store.saveUrineCheck(level.id, hasSupplements);
       if (level.actionMl > 0) {
         handleAddWater(level.actionMl, `Check: ${level.name}`, 'water');
       } else {
-        playBloop(Boolean(state.settings.soundEnabled));
+        playBloop(Boolean(store.getState().settings.soundEnabled));
         render();
         showToast(`Check salvato: ${level.name}`);
       }
@@ -215,16 +201,16 @@ function handleOpenUrineCheck() {
 
 function handlePromptColorSelect(levelId) {
   const level = getUrineCheckMeta(levelId);
-  const hasSupplements = getTodayHasSupplements(state);
-  saveUrineCheck(state, level.id, hasSupplements);
-  playBloop(Boolean(state.settings.soundEnabled));
+  const hasSupplements = store.getTodayHasSupplements();
+  store.saveUrineCheck(level.id, hasSupplements);
+  playBloop(Boolean(store.getState().settings.soundEnabled));
   pendingQuickRehydrate = level.actionMl > 0 ? level : null;
   render();
   showToast(`Check salvato: ${level.name}`);
 }
 
 function handlePromptSnooze() {
-  snoozeUrinePrompt(2);
+  store.snoozeUrinePrompt(2);
   pendingQuickRehydrate = null;
   const banner = document.getElementById('urine-prompt-banner');
   if (banner) {
@@ -236,11 +222,12 @@ function handlePromptSnooze() {
 }
 
 function handleAdaptiveAction(action) {
-  applyAdaptiveGoalAction(state, action);
+  store.applyAdaptiveGoalAction(action);
+  const state = store.getState();
   if (action === 'increase_base') {
     showToast(`Obiettivo aggiornato a ${formatVolume(state.dailyGoal, state.settings.unit)}`);
   } else if (action === 'increase_today') {
-    showToast(`Obiettivo di oggi: ${formatVolume(getEffectiveDailyGoal(state), state.settings.unit)}`);
+    showToast(`Obiettivo di oggi: ${formatVolume(store.getEffectiveDailyGoal(), state.settings.unit)}`);
   } else if (action === 'decrease_base') {
     showToast(`Obiettivo ridotto a ${formatVolume(state.dailyGoal, state.settings.unit)}`);
   }
@@ -248,30 +235,21 @@ function handleAdaptiveAction(action) {
 }
 
 function handleToggleIntensity() {
-  const active = toggleTodayIntensityBonus(state, 500);
-  playBloop(Boolean(state.settings.soundEnabled));
+  const active = store.toggleTodayIntensityBonus(500);
+  playBloop(Boolean(store.getState().settings.soundEnabled));
   navigator.vibrate?.(12);
-  const updatedInPlace = currentTab === 'oggi' && updateTodayViewInPlace(mainEl, state);
+  const updatedInPlace = currentTab === 'oggi' && updateTodayViewInPlace(mainEl, store);
   if (!updatedInPlace) render();
   pulseLiquid(0.75);
   showToast(active ? 'Giornata intensa attiva (+500 ml oggi)' : 'Bonus giornata intensa rimosso');
 }
 
 function checkSmartReminder() {
-  if (!state.settings?.smartReminders || document.hidden) return;
-  const pace = getHydrationPace(state);
-  if (!pace.inWindow || pace.status !== 'behind') return;
+  if (document.hidden) return;
+  const { due, pace } = store.consumeSmartReminderIfDue();
+  if (!due || !pace) return;
 
-  const intervalMs = Math.max(60, Number(state.settings.intervalMinutes) || 90) * 60 * 1000;
-  try {
-    const lastAt = Number(localStorage.getItem(LAST_REMINDER_KEY) || 0);
-    if (Date.now() - lastAt < intervalMs) return;
-    localStorage.setItem(LAST_REMINDER_KEY, String(Date.now()));
-  } catch {
-    return;
-  }
-
-  const behindText = formatVolume(pace.behindMl, state.settings.unit);
+  const behindText = formatVolume(pace.behindMl, store.getState().settings.unit);
   const body = `Sei indietro di ${behindText} sul ritmo di oggi. Bevi un bicchiere d'acqua!`;
   if ('Notification' in window && Notification.permission === 'granted') {
     try {
@@ -288,7 +266,7 @@ function render() {
   if (!mainEl) return;
 
   if (currentTab === 'oggi') {
-    renderTodayView(mainEl, state, {
+    renderTodayView(mainEl, store, {
       pendingQuickRehydrate,
       onNavigate: setTab,
       onOpenEvolution: handleOpenEvolution,
@@ -296,10 +274,10 @@ function render() {
       onUndoSip: handleUndoSip,
       onMascotTap: ({ fromClick = false } = {}) => {
         if (!fromClick) pulseLiquid(0.95);
-        playBloop(Boolean(state.settings.soundEnabled));
+        playBloop(Boolean(store.getState().settings.soundEnabled));
         navigator.vibrate?.(12);
       },
-      onOpenCustomAmount: () => openCustomAmountModal(state, { onAddWater: handleAddWater }),
+      onOpenCustomAmount: () => openCustomAmountModal(store, { onAddWater: handleAddWater }),
       onOpenUrineCheck: handleOpenUrineCheck,
       onToggleIntensity: handleToggleIntensity,
       onPromptColorSelect: handlePromptColorSelect,
@@ -320,7 +298,7 @@ function render() {
       onAdaptiveAction: handleAdaptiveAction
     });
   } else if (currentTab === 'storico') {
-    renderHistoryView(mainEl, state, selectedHistoryDayKey, historyWeekOffset, {
+    renderHistoryView(mainEl, store, selectedHistoryDayKey, historyWeekOffset, {
       onNavigate: setTab,
       onSelectDay: (dayKey) => {
         selectedHistoryDayKey = dayKey;
@@ -333,26 +311,24 @@ function render() {
       onLogDeleted: () => render()
     });
   } else {
-    renderSettingsView(mainEl, state, {
+    renderSettingsView(mainEl, store, {
       onRefresh: () => render(),
       onThemeChange: (theme) => applyTheme(theme),
-      onOpenProfile: () => openProfileModal(state, { onUpdated: () => render() }),
-      onOpenLifestyle: () => openLifestyleModal(state, { onUpdated: () => render() }),
+      onOpenProfile: () => openProfileModal(store, { onUpdated: () => render() }),
+      onOpenLifestyle: () => openLifestyleModal(store, { onUpdated: () => render() }),
       onOpenReset: () =>
-        openResetConfirmModal({
-          onReset: (freshState) => {
-            state = freshState;
-            selectedHistoryDayKey = dateKey();
+        openResetConfirmModal(store, {
+          onReset: () => {
+            selectedHistoryDayKey = store.todayKey();
             historyWeekOffset = 0;
-            applyTheme(state.settings.theme);
+            applyTheme(store.getState().settings.theme);
             render();
           }
         }),
-      onStateReplaced: (nextState) => {
-        state = nextState;
-        selectedHistoryDayKey = dateKey();
+      onStateReplaced: () => {
+        selectedHistoryDayKey = store.todayKey();
         historyWeekOffset = 0;
-        applyTheme(state.settings.theme);
+        applyTheme(store.getState().settings.theme);
         render();
       }
     });
@@ -367,8 +343,8 @@ document.querySelectorAll('.nav-item').forEach((btn) => {
 document.getElementById('btn-header-profile')?.addEventListener('click', handleOpenEvolution);
 
 function checkMidnightRollover() {
-  if (syncDayRollover(state)) {
-    selectedHistoryDayKey = dateKey();
+  if (store.syncDayRollover()) {
+    selectedHistoryDayKey = store.todayKey();
     render();
   }
 }
@@ -376,8 +352,8 @@ function checkMidnightRollover() {
 function handleAppForeground() {
   checkMidnightRollover();
   if (currentTab === 'oggi') {
-    refreshTodayLastSip(mainEl, state);
-    if (shouldShowUrinePrompt(state) && !document.getElementById('urine-prompt-banner')) {
+    refreshTodayLastSip(mainEl, store);
+    if (store.shouldShowUrinePrompt() && !document.getElementById('urine-prompt-banner')) {
       render();
     }
   }
@@ -393,7 +369,7 @@ window.addEventListener('focus', handleAppForeground);
 setInterval(() => {
   checkMidnightRollover();
   if (currentTab === 'oggi') {
-    refreshTodayLastSip(mainEl, state);
+    refreshTodayLastSip(mainEl, store);
   }
   checkSmartReminder();
 }, 30000);

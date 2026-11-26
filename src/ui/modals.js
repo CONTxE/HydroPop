@@ -1,20 +1,10 @@
 import {
   EVOLUTION_LEVELS,
   URINE_CHECK_LEVELS,
-  calculateSmartGoal,
   formatVolume,
-  getDayUrineCheck,
   getDrinkMeta,
   getLevelMeta,
-  getProgressionStats,
-  getTodayHasSupplements,
-  getUrineCheckMeta,
-  removeCustomPreset,
-  resetData,
-  saveCustomPreset,
-  saveData,
-  syncLevelUnlocks,
-  updateBaseDailyGoal
+  getUrineCheckMeta
 } from '../state.js';
 import { getFaceMarkup, renderMascotSVG } from '../mascots.js';
 import { renderContainerSvg } from './drinkIcons.js';
@@ -178,7 +168,8 @@ export function openLevelUnlockModal(levelMeta) {
   );
 }
 
-export function openCustomAmountModal(state, { onAddWater }) {
+export function openCustomAmountModal(store, { onAddWater }) {
+  const state = store.getState();
   const unit = state.settings.unit;
   const drink = getDrinkMeta(state.settings.selectedDrink);
   const isOz = unit === 'oz';
@@ -344,7 +335,7 @@ export function openCustomAmountModal(state, { onAddWater }) {
         sheet.querySelectorAll('[data-del-preset]').forEach((delBtn) => {
           delBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            removeCustomPreset(state, delBtn.dataset.delPreset);
+            store.removeCustomPreset(delBtn.dataset.delPreset);
             if (presetsStrip) {
               presetsStrip.innerHTML = renderPresetsStrip();
               bindPresetsStrip();
@@ -380,7 +371,7 @@ export function openCustomAmountModal(state, { onAddWater }) {
         const rawLabel = labelInput.value.trim().slice(0, 40);
         const effectiveDrinkId = selectedPresetDrinkId || drink.id;
         if (rawLabel && !selectedBuiltin) {
-          saveCustomPreset(state, { label: rawLabel, ml: clampedMl, drinkId: effectiveDrinkId });
+          store.saveCustomPreset({ label: rawLabel, ml: clampedMl, drinkId: effectiveDrinkId });
         }
         const label = rawLabel || `${getDrinkMeta(effectiveDrinkId).label} personalizzata`;
         closeModal();
@@ -391,8 +382,9 @@ export function openCustomAmountModal(state, { onAddWater }) {
   );
 }
 
-export function openEvolutionModal(state, { onSelectMascot }) {
-  const prog = getProgressionStats(state);
+export function openEvolutionModal(store, { onSelectMascot }) {
+  const state = store.getState();
+  const prog = store.getProgressionStats();
   openModal(
     `
     <div class="modal-header modal-header--row">
@@ -414,16 +406,13 @@ export function openEvolutionModal(state, { onSelectMascot }) {
       sheet.querySelectorAll('[data-mascot-level]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const lvlNum = Number(btn.dataset.mascotLevel);
-          const unlocked = btn.dataset.unlocked === 'true';
-          const lvl = getLevelMeta(lvlNum);
-          if (!unlocked) {
-            showToast(`Bloccata: completa ${lvl.hint.toLowerCase()}.`);
+          const { ok, levelMeta } = store.selectMascot(lvlNum);
+          if (!ok) {
+            showToast(`Bloccata: completa ${levelMeta.hint.toLowerCase()}.`);
             return;
           }
-          state.selectedMascot = lvlNum;
-          saveData(state);
           closeModal();
-          onSelectMascot(lvl);
+          onSelectMascot(levelMeta);
         });
       });
     },
@@ -431,7 +420,8 @@ export function openEvolutionModal(state, { onSelectMascot }) {
   );
 }
 
-export function openProfileModal(state, { onUpdated }) {
+export function openProfileModal(store, { onUpdated }) {
+  const state = store.getState();
   openModal(
     `
     <form class="modal-form" id="form-profile" novalidate>
@@ -477,8 +467,7 @@ export function openProfileModal(state, { onUpdated }) {
           input.focus();
           return;
         }
-        state.profile.name = name;
-        saveData(state);
+        store.updateProfile({ name });
         closeModal();
         onUpdated();
         showToast(`Profilo aggiornato: ${name}`);
@@ -488,7 +477,8 @@ export function openProfileModal(state, { onUpdated }) {
   );
 }
 
-export function openLifestyleModal(state, { onUpdated }) {
+export function openLifestyleModal(store, { onUpdated }) {
+  const state = store.getState();
   openModal(
     `
     <form class="modal-form" id="form-lifestyle" novalidate>
@@ -553,13 +543,10 @@ export function openLifestyleModal(state, { onUpdated }) {
 
         const weight = Math.round(rawWeight);
         const activity = activitySelect.value;
-        state.profile.weightKg = weight;
-        state.profile.activity = activity;
-        updateBaseDailyGoal(state, calculateSmartGoal(weight, activity));
-        syncLevelUnlocks(state);
+        const { dailyGoal } = store.applySmartLifestyleGoal({ weightKg: weight, activity });
         closeModal();
         onUpdated();
-        showToast(`Nuovo obiettivo: ${formatVolume(state.dailyGoal, state.settings.unit)}`);
+        showToast(`Nuovo obiettivo: ${formatVolume(dailyGoal, store.getState().settings.unit)}`);
       });
     },
     { labelledBy: 'modal-title-lifestyle' }
@@ -620,10 +607,10 @@ function bindSheetSwipeToClose(sheet, handle) {
   handle.addEventListener('pointercancel', endDrag);
 }
 
-export function openUrineCheckModal(state, { onConfirm }) {
-  const existingCheck = getDayUrineCheck(state);
+export function openUrineCheckModal(store, { onConfirm }) {
+  const existingCheck = store.getDayUrineCheck();
   let selectedId = existingCheck ? existingCheck.level : 'light_yellow';
-  let hasSupplements = getTodayHasSupplements(state);
+  let hasSupplements = store.getTodayHasSupplements();
 
   const renderFeedback = (lvl) => {
     const isAction = lvl.actionMl > 0;
@@ -736,7 +723,7 @@ export function openUrineCheckModal(state, { onConfirm }) {
   );
 }
 
-export function openResetConfirmModal({ onReset }) {
+export function openResetConfirmModal(store, { onReset }) {
   openModal(
     `
     <div class="modal-header">
@@ -754,7 +741,7 @@ export function openResetConfirmModal({ onReset }) {
     (sheet) => {
       sheet.querySelector('#m-cancel-reset')?.addEventListener('click', closeModal);
       sheet.querySelector('#m-confirm-reset')?.addEventListener('click', () => {
-        const fresh = resetData();
+        const fresh = store.reset();
         closeModal();
         onReset(fresh);
         showToast('Dati azzerati. Pronto per ripartire.');

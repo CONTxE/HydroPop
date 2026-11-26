@@ -1,22 +1,17 @@
 import {
-  calculateStreak,
-  dateKey,
   formatVolume,
-  getDayLogs,
-  getDaysWindow,
-  getDrinkMeta,
-  getProgressionStats,
-  removeLogById
+  getDrinkMeta
 } from '../state.js';
 import { escapeHtml, formatTime } from '../utils/format.js';
 import { showToast } from '../ui/toast.js';
 
-export function renderHistoryView(mainEl, state, selectedDayKey, weekOffset = 0, handlers) {
+export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0, handlers) {
+  const state = store.getState();
   const unit = state.settings.unit;
-  const win = getDaysWindow(state, weekOffset);
+  const win = store.getDaysWindow(weekOffset);
   const days = win.days;
-  const streak = calculateStreak(state);
-  const prog = getProgressionStats(state);
+  const streak = store.calculateStreak();
+  const prog = store.getProgressionStats();
 
   const activeKey = days.some((d) => d.key === selectedDayKey) ? selectedDayKey : days[days.length - 1].key;
   const selectedDay = days.find((d) => d.key === activeKey) || days[days.length - 1];
@@ -34,7 +29,7 @@ export function renderHistoryView(mainEl, state, selectedDayKey, weekOffset = 0,
     ? days.reduce((best, d) => (d.totalMl > best.totalMl ? d : best), days[0])
     : null;
 
-  const selectedLogs = [...getDayLogs(state, selectedDay.key)].reverse();
+  const selectedLogs = [...store.getDayLogs(selectedDay.key)].reverse();
   const remainingSelected = Math.max(0, selectedGoalMl - selectedDay.totalMl);
   const surplusSelected = Math.max(0, selectedDay.totalMl - selectedGoalMl);
 
@@ -270,7 +265,7 @@ export function renderHistoryView(mainEl, state, selectedDayKey, weekOffset = 0,
 
   mainEl.querySelectorAll('[data-delete-log]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const removed = removeLogById(state, btn.dataset.deleteLog, selectedDay.key);
+      const removed = store.removeDrinkById(btn.dataset.deleteLog, selectedDay.key);
       if (removed) {
         handlers.onLogDeleted();
         showToast('Bevuta rimossa dal registro');
