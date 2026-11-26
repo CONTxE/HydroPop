@@ -35,23 +35,27 @@ export function getFaceBand(percent) {
 export function getFaceMarkup(percent, yOffset = 0) {
   const y1 = 128 + yOffset;
   const y2 = 143 + yOffset;
-  const yc = 139 + yOffset;
+  const yc = 141 + yOffset;
   const band = getFaceBand(percent);
 
-  // Halo outline keeps the kawaii expression crisp over both empty glass and dark liquid
-  const haloAttr = 'paint-order="stroke" stroke="rgba(248, 253, 253, 0.85)" stroke-width="5.5" stroke-linejoin="round"';
+  // Halo outline keeps every kawaii expression crisp over both empty glass and dark liquid
+  const haloAttr = 'paint-order="stroke" stroke="rgba(248, 253, 253, 0.88)" stroke-width="5.5" stroke-linejoin="round"';
+  const haloStroke = 'rgba(248, 253, 253, 0.88)';
 
   if (band === 'celebrate') {
     return `
       <g class="mascot-face mascot-face--celebrate">
-        <circle cx="70" cy="${yc}" r="7.5" fill="#fb8a67" opacity="0.72"/>
-        <circle cx="150" cy="${yc}" r="7.5" fill="#fb8a67" opacity="0.72"/>
-        <path d="M76 ${y1} Q84 ${y1 - 11} 92 ${y1}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="8.5" stroke-linecap="round"/>
-        <path d="M128 ${y1} Q136 ${y1 - 11} 144 ${y1}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="8.5" stroke-linecap="round"/>
-        <path d="M76 ${y1} Q84 ${y1 - 11} 92 ${y1}" fill="none" stroke="#08242c" stroke-width="4.5" stroke-linecap="round"/>
-        <path d="M128 ${y1} Q136 ${y1 - 11} 144 ${y1}" fill="none" stroke="#08242c" stroke-width="4.5" stroke-linecap="round"/>
-        <path d="M97 ${y2 - 3} H123 Q122 ${y2 + 14} 110 ${y2 + 14} Q98 ${y2 + 14} 97 ${y2 - 3} Z" fill="#08242c" ${haloAttr}/>
-        <path d="M103 ${y2 + 7} Q110 ${y2 + 3} 117 ${y2 + 7} Q114 ${y2 + 13} 110 ${y2 + 13} Q106 ${y2 + 13} 103 ${y2 + 7} Z" fill="#fb7185"/>
+        <path d="M62 ${y2 + 6} L64 ${y2 + 11} L69 ${y2 + 13} L64 ${y2 + 15} L62 ${y2 + 20} L60 ${y2 + 15} L55 ${y2 + 13} L60 ${y2 + 11} Z" fill="#7fd4f7"/>
+        <path d="M156 ${y1 - 22} L158.5 ${y1 - 15} L165.5 ${y1 - 12.5} L158.5 ${y1 - 10} L156 ${y1 - 3} L153.5 ${y1 - 10} L146.5 ${y1 - 12.5} L153.5 ${y1 - 15} Z" fill="#7fd4f7"/>
+        <path d="M167 ${y1 - 7} L168.5 ${y1 - 3} L172.5 ${y1 - 1.5} L168.5 ${y1} L167 ${y1 + 4} L165.5 ${y1} L161.5 ${y1 - 1.5} L165.5 ${y1 - 3} Z" fill="#7fd4f7"/>
+        <ellipse cx="70" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.82"/>
+        <ellipse cx="150" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.82"/>
+        <path d="M76 ${y1} Q84 ${y1 - 10} 92 ${y1}" fill="none" stroke="${haloStroke}" stroke-width="8.5" stroke-linecap="round"/>
+        <path d="M128 ${y1} Q136 ${y1 - 10} 144 ${y1}" fill="none" stroke="${haloStroke}" stroke-width="8.5" stroke-linecap="round"/>
+        <path d="M76 ${y1} Q84 ${y1 - 10} 92 ${y1}" fill="none" stroke="#08242c" stroke-width="4.4" stroke-linecap="round"/>
+        <path d="M128 ${y1} Q136 ${y1 - 10} 144 ${y1}" fill="none" stroke="#08242c" stroke-width="4.4" stroke-linecap="round"/>
+        <path d="M96 ${y2 - 3} H124 Q123 ${y2 + 14} 110 ${y2 + 14} Q97 ${y2 + 14} 96 ${y2 - 3} Z" fill="#08242c" ${haloAttr}/>
+        <path d="M102 ${y2 + 6} Q110 ${y2 + 2} 118 ${y2 + 6} Q115 ${y2 + 13} 110 ${y2 + 13} Q105 ${y2 + 13} 102 ${y2 + 6} Z" fill="#fb7185"/>
       </g>
     `;
   }
@@ -59,14 +63,14 @@ export function getFaceMarkup(percent, yOffset = 0) {
   if (band === 'happy') {
     return `
       <g class="mascot-face mascot-face--happy">
-        <circle cx="70" cy="${yc - 1}" r="6.5" fill="#fb8a67" opacity="0.58"/>
-        <circle cx="150" cy="${yc - 1}" r="6.5" fill="#fb8a67" opacity="0.58"/>
-        <circle cx="84" cy="${y1}" r="6.2" fill="#08242c" ${haloAttr}/>
-        <circle cx="136" cy="${y1}" r="6.2" fill="#08242c" ${haloAttr}/>
-        <circle cx="81.8" cy="${y1 - 2.2}" r="2.1" fill="#ffffff"/>
-        <circle cx="133.8" cy="${y1 - 2.2}" r="2.1" fill="#ffffff"/>
-        <path d="M99 ${y2 - 2} Q110 ${y2 + 9} 121 ${y2 - 2}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="8" stroke-linecap="round"/>
-        <path d="M99 ${y2 - 2} Q110 ${y2 + 9} 121 ${y2 - 2}" fill="none" stroke="#08242c" stroke-width="4.4" stroke-linecap="round"/>
+        <ellipse cx="70" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.68"/>
+        <ellipse cx="150" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.68"/>
+        <circle cx="84" cy="${y1}" r="6.5" fill="#08242c" ${haloAttr}/>
+        <circle cx="136" cy="${y1}" r="6.5" fill="#08242c" ${haloAttr}/>
+        <circle cx="81.6" cy="${y1 - 2.3}" r="2.2" fill="#ffffff"/>
+        <circle cx="133.6" cy="${y1 - 2.3}" r="2.2" fill="#ffffff"/>
+        <path d="M102 ${y2 - 1} Q110 ${y2 + 7} 118 ${y2 - 1}" fill="none" stroke="${haloStroke}" stroke-width="7.8" stroke-linecap="round"/>
+        <path d="M102 ${y2 - 1} Q110 ${y2 + 7} 118 ${y2 - 1}" fill="none" stroke="#08242c" stroke-width="4" stroke-linecap="round"/>
       </g>
     `;
   }
@@ -74,12 +78,12 @@ export function getFaceMarkup(percent, yOffset = 0) {
   if (band === 'neutral') {
     return `
       <g class="mascot-face mascot-face--neutral">
-        <circle cx="84" cy="${y1}" r="6" fill="#08242c" ${haloAttr}/>
-        <circle cx="136" cy="${y1}" r="6" fill="#08242c" ${haloAttr}/>
-        <circle cx="81.8" cy="${y1 - 2.1}" r="2" fill="#ffffff"/>
-        <circle cx="133.8" cy="${y1 - 2.1}" r="2" fill="#ffffff"/>
-        <path d="M99 ${y2 + 1} L121 ${y2 + 1}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="8" stroke-linecap="round"/>
-        <path d="M99 ${y2 + 1} L121 ${y2 + 1}" fill="none" stroke="#08242c" stroke-width="4.2" stroke-linecap="round"/>
+        <ellipse cx="70" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.58"/>
+        <ellipse cx="150" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.58"/>
+        <circle cx="84" cy="${y1}" r="6.5" fill="#08242c" ${haloAttr}/>
+        <circle cx="136" cy="${y1}" r="6.5" fill="#08242c" ${haloAttr}/>
+        <path d="M99 ${y2 + 2} L121 ${y2 + 2}" fill="none" stroke="${haloStroke}" stroke-width="7.8" stroke-linecap="round"/>
+        <path d="M99 ${y2 + 2} L121 ${y2 + 2}" fill="none" stroke="#08242c" stroke-width="4" stroke-linecap="round"/>
       </g>
     `;
   }
@@ -87,37 +91,41 @@ export function getFaceMarkup(percent, yOffset = 0) {
   if (band === 'thirsty') {
     return `
       <g class="mascot-face mascot-face--thirsty">
-        <circle cx="70" cy="${yc}" r="6.2" fill="#fb8a67" opacity="0.46"/>
-        <circle cx="150" cy="${yc}" r="6.2" fill="#fb8a67" opacity="0.46"/>
-        <path d="M77 ${y1 - 11} L90 ${y1 - 14}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="6" stroke-linecap="round"/>
-        <path d="M130 ${y1 - 14} L143 ${y1 - 11}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="6" stroke-linecap="round"/>
-        <path d="M77 ${y1 - 11} L90 ${y1 - 14}" fill="none" stroke="#08242c" stroke-width="3" stroke-linecap="round"/>
-        <path d="M130 ${y1 - 14} L143 ${y1 - 11}" fill="none" stroke="#08242c" stroke-width="3" stroke-linecap="round"/>
-        <circle cx="84" cy="${y1}" r="6.2" fill="#08242c" ${haloAttr}/>
-        <circle cx="136" cy="${y1}" r="6.2" fill="#08242c" ${haloAttr}/>
-        <circle cx="81.8" cy="${y1 - 2.2}" r="2.1" fill="#ffffff"/>
-        <circle cx="133.8" cy="${y1 - 2.2}" r="2.1" fill="#ffffff"/>
-        <path d="M100 ${y2 + 4} Q110 ${y2 - 4} 120 ${y2 + 4}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="8" stroke-linecap="round"/>
-        <path d="M100 ${y2 + 4} Q110 ${y2 - 4} 120 ${y2 + 4}" fill="none" stroke="#08242c" stroke-width="4.4" stroke-linecap="round"/>
+        <ellipse cx="70" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.65"/>
+        <ellipse cx="150" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.65"/>
+        <path d="M75 ${y1 - 13} Q83 ${y1 - 11} 90 ${y1 - 17}" fill="none" stroke="${haloStroke}" stroke-width="6.8" stroke-linecap="round"/>
+        <path d="M130 ${y1 - 17} Q137 ${y1 - 11} 145 ${y1 - 13}" fill="none" stroke="${haloStroke}" stroke-width="6.8" stroke-linecap="round"/>
+        <path d="M75 ${y1 - 13} Q83 ${y1 - 11} 90 ${y1 - 17}" fill="none" stroke="#08242c" stroke-width="3.6" stroke-linecap="round"/>
+        <path d="M130 ${y1 - 17} Q137 ${y1 - 11} 145 ${y1 - 13}" fill="none" stroke="#08242c" stroke-width="3.6" stroke-linecap="round"/>
+        <circle cx="84" cy="${y1}" r="6.5" fill="#08242c" ${haloAttr}/>
+        <circle cx="136" cy="${y1}" r="6.5" fill="#08242c" ${haloAttr}/>
+        <circle cx="81.6" cy="${y1 - 2.3}" r="2.2" fill="#ffffff"/>
+        <circle cx="133.6" cy="${y1 - 2.3}" r="2.2" fill="#ffffff"/>
+        <path d="M101 ${y2 + 5} Q110 ${y2 - 2} 119 ${y2 + 5}" fill="none" stroke="${haloStroke}" stroke-width="7.8" stroke-linecap="round"/>
+        <path d="M101 ${y2 + 5} Q110 ${y2 - 2} 119 ${y2 + 5}" fill="none" stroke="#08242c" stroke-width="4" stroke-linecap="round"/>
       </g>
     `;
   }
 
   return `
     <g class="mascot-face mascot-face--super-thirsty">
-      <circle cx="70" cy="${yc + 1}" r="6" fill="#fb8a67" opacity="0.34"/>
-      <circle cx="150" cy="${yc + 1}" r="6" fill="#fb8a67" opacity="0.34"/>
-      <path d="M155 ${y1 - 28} C155 ${y1 - 28} 161 ${y1 - 18} 161 ${y1 - 14} A6 6 0 1 1 149 ${y1 - 14} C149 ${y1 - 18} 155 ${y1 - 28} 155 ${y1 - 28} Z" fill="#82e6f7" fill-opacity="0.88" stroke="rgba(248, 253, 253, 0.9)" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="M77 ${y1 - 10} L90 ${y1 - 13}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="6" stroke-linecap="round"/>
-      <path d="M130 ${y1 - 13} L143 ${y1 - 10}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="6" stroke-linecap="round"/>
-      <path d="M77 ${y1 - 10} L90 ${y1 - 13}" fill="none" stroke="#08242c" stroke-width="3" stroke-linecap="round"/>
-      <path d="M130 ${y1 - 13} L143 ${y1 - 10}" fill="none" stroke="#08242c" stroke-width="3" stroke-linecap="round"/>
-      <path d="M76 ${y1 - 1} Q84 ${y1 + 7} 92 ${y1 - 1}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="8.5" stroke-linecap="round"/>
-      <path d="M128 ${y1 - 1} Q136 ${y1 + 7} 144 ${y1 - 1}" fill="none" stroke="rgba(248, 253, 253, 0.85)" stroke-width="8.5" stroke-linecap="round"/>
-      <path d="M76 ${y1 - 1} Q84 ${y1 + 7} 92 ${y1 - 1}" fill="none" stroke="#08242c" stroke-width="4.5" stroke-linecap="round"/>
-      <path d="M128 ${y1 - 1} Q136 ${y1 + 7} 144 ${y1 - 1}" fill="none" stroke="#08242c" stroke-width="4.5" stroke-linecap="round"/>
-      <path d="M101 ${y2 + 5} Q110 ${y2 - 4} 119 ${y2 + 5} Q110 ${y2 + 10} 101 ${y2 + 5} Z" fill="#08242c" ${haloAttr}/>
-      <ellipse cx="110" cy="${y2 + 6}" rx="4.5" ry="2.2" fill="#fb7185"/>
+      <path d="M157 ${y1 - 26} C157 ${y1 - 26} 163 ${y1 - 16} 163 ${y1 - 12} A6 6 0 1 1 151 ${y1 - 12} C151 ${y1 - 16} 157 ${y1 - 26} 157 ${y1 - 26} Z" fill="#7fd4f7"/>
+      <circle cx="155" cy="${y1 - 12}" r="1.5" fill="#ffffff" opacity="0.8"/>
+      <ellipse cx="70" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.72"/>
+      <ellipse cx="150" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.72"/>
+      <path d="M74 ${y1 - 14} Q83 ${y1 - 12} 91 ${y1 - 18}" fill="none" stroke="${haloStroke}" stroke-width="6.8" stroke-linecap="round"/>
+      <path d="M129 ${y1 - 18} Q137 ${y1 - 12} 146 ${y1 - 14}" fill="none" stroke="${haloStroke}" stroke-width="6.8" stroke-linecap="round"/>
+      <path d="M74 ${y1 - 14} Q83 ${y1 - 12} 91 ${y1 - 18}" fill="none" stroke="#08242c" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M129 ${y1 - 18} Q137 ${y1 - 12} 146 ${y1 - 14}" fill="none" stroke="#08242c" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M75 ${y1 - 2} H93 A9 8 0 0 1 75 ${y1 - 2} Z" fill="#ffffff" stroke="#08242c" stroke-width="3.2" stroke-linejoin="round" ${haloAttr}/>
+      <path d="M127 ${y1 - 2} H145 A9 8 0 0 1 127 ${y1 - 2} Z" fill="#ffffff" stroke="#08242c" stroke-width="3.2" stroke-linejoin="round" ${haloAttr}/>
+      <path d="M79 ${y1 - 2} H89 A5 5 0 0 1 79 ${y1 - 2} Z" fill="#08242c"/>
+      <path d="M131 ${y1 - 2} H141 A5 5 0 0 1 131 ${y1 - 2} Z" fill="#08242c"/>
+      <path d="M74 ${y1 - 2} H94" fill="none" stroke="#08242c" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M126 ${y1 - 2} H146" fill="none" stroke="#08242c" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M97 ${y2 + 6} Q110 ${y2 - 5} 123 ${y2 + 6} Q122 ${y2 + 10} 118 ${y2 + 8} Q110 ${y2 + 4} 102 ${y2 + 8} Q98 ${y2 + 10} 97 ${y2 + 6} Z" fill="#08242c" ${haloAttr}/>
+      <path d="M104 ${y2 + 5} H116 V${y2 + 13} A6 6 0 0 1 104 ${y2 + 13} Z" fill="#fb7185" stroke="#08242c" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M110 ${y2 + 6} V${y2 + 13}" stroke="#08242c" stroke-width="2" stroke-linecap="round"/>
     </g>
   `;
 }
