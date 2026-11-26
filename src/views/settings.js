@@ -8,7 +8,8 @@ import {
   importBackupJson,
   saveData,
   syncDayRollover,
-  syncLevelUnlocks
+  syncLevelUnlocks,
+  updateBaseDailyGoal
 } from '../state.js';
 import { playBloop } from '../audio.js';
 import { escapeHtml, formatTime } from '../utils/format.js';
@@ -131,7 +132,7 @@ export function renderSettingsView(mainEl, state, handlers) {
           <div class="toggle-row">
             <div class="toggle-row__text">
               <label class="toggle-row__title" for="toggle-reminders">Promemoria intelligenti</label>
-              <div class="muted-sm">Avvisi discreti solo quando sei indietro rispetto al ritmo</div>
+              <div class="muted-sm">Avvisi discreti quando apri o usi l'app se sei indietro rispetto al ritmo</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="toggle-reminders" ${settings.smartReminders ? 'checked' : ''} />
@@ -182,6 +183,7 @@ export function renderSettingsView(mainEl, state, handlers) {
                 })
                 .join('')}
             </div>
+            <span class="field-hint">Su mobile gli avvisi browser funzionano quando l'app è aperta o attiva di recente.</span>
           </div>
 
           <div class="callout-row callout-row--static">
@@ -245,6 +247,35 @@ export function renderSettingsView(mainEl, state, handlers) {
         </div>
 
         <div class="card-surface">
+          <div class="toggle-row toggle-row--stack">
+            <div class="toggle-row__text">
+              <div class="toggle-row__title">Tema interfaccia</div>
+              <div class="muted-sm">Aspetto chiaro, scuro o automatico di sistema</div>
+            </div>
+            <div class="segmented" role="radiogroup" aria-label="Tema interfaccia">
+              ${[
+                { id: 'system', label: 'Sistema' },
+                { id: 'light', label: 'Chiaro' },
+                { id: 'dark', label: 'Scuro' }
+              ]
+                .map((opt) => {
+                  const active = (settings.theme || 'system') === opt.id;
+                  return `
+                    <button
+                      type="button"
+                      class="segmented__btn ${active ? 'is-active' : ''}"
+                      role="radio"
+                      aria-checked="${active}"
+                      data-theme-opt="${opt.id}"
+                    >
+                      ${opt.label}
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+
           <div class="toggle-row">
             <div class="toggle-row__text">
               <div class="toggle-row__title">Unità di misura</div>
@@ -320,9 +351,8 @@ export function renderSettingsView(mainEl, state, handlers) {
   `;
 
   const updateGoal = (nextMl) => {
-    const clamped = Math.min(5000, Math.max(500, Math.round(nextMl / 50) * 50));
-    state.dailyGoal = clamped;
-    saveData(state);
+    const rounded = Math.round(nextMl / 50) * 50;
+    updateBaseDailyGoal(state, rounded);
     syncLevelUnlocks(state);
     handlers.onRefresh();
   };
@@ -332,8 +362,7 @@ export function renderSettingsView(mainEl, state, handlers) {
 
   const rangeEl = mainEl.querySelector('#settings-goal-range');
   rangeEl?.addEventListener('input', (e) => {
-    state.dailyGoal = Number(e.target.value);
-    saveData(state);
+    updateBaseDailyGoal(state, Number(e.target.value));
     const valEl = mainEl.querySelector('#settings-goal-val');
     const glassesEl = mainEl.querySelector('#settings-goal-glasses');
     if (valEl) valEl.textContent = formatVolume(state.dailyGoal, state.settings.unit, false);
@@ -406,6 +435,17 @@ export function renderSettingsView(mainEl, state, handlers) {
       saveData(state);
       handlers.onRefresh();
       showToast(`Mascotte "${chosen.name}" selezionata`);
+    });
+  });
+
+  mainEl.querySelectorAll('[data-theme-opt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.settings.theme = btn.dataset.themeOpt;
+      saveData(state);
+      handlers.onThemeChange?.(state.settings.theme);
+      handlers.onRefresh();
+      const labels = { system: 'Sistema', light: 'Chiaro', dark: 'Scuro' };
+      showToast(`Tema impostato su ${labels[state.settings.theme] || 'Sistema'}`);
     });
   });
 

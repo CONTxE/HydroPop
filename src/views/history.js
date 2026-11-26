@@ -3,28 +3,29 @@ import {
   dateKey,
   formatVolume,
   getDayLogs,
+  getDaysWindow,
   getDrinkMeta,
-  getLast7Days,
   getProgressionStats,
   removeLogById
 } from '../state.js';
 import { escapeHtml, formatTime } from '../utils/format.js';
 import { showToast } from '../ui/toast.js';
 
-export function renderHistoryView(mainEl, state, selectedDayKey, handlers) {
+export function renderHistoryView(mainEl, state, selectedDayKey, weekOffset = 0, handlers) {
   const unit = state.settings.unit;
-  const goalMl = Math.max(500, state.dailyGoal);
-  const days = getLast7Days(state);
+  const win = getDaysWindow(state, weekOffset);
+  const days = win.days;
   const streak = calculateStreak(state);
   const prog = getProgressionStats(state);
 
-  const activeKey = days.some((d) => d.key === selectedDayKey) ? selectedDayKey : dateKey();
+  const activeKey = days.some((d) => d.key === selectedDayKey) ? selectedDayKey : days[days.length - 1].key;
   const selectedDay = days.find((d) => d.key === activeKey) || days[days.length - 1];
+  const selectedGoalMl = selectedDay.goalMl;
 
   const totalWeekMl = days.reduce((s, d) => s + d.totalMl, 0);
   const hasAnyWeekData = totalWeekMl > 0;
-  const maxChartMl = Math.max(goalMl * 1.2, ...days.map((d) => d.totalMl), 1000);
-  const targetBottomPct = Math.max(12, Math.min(92, (goalMl / maxChartMl) * 100));
+  const maxChartMl = Math.max(selectedGoalMl * 1.2, ...days.map((d) => Math.max(d.totalMl, d.goalMl)), 1000);
+  const targetBottomPct = Math.max(12, Math.min(92, (selectedGoalMl / maxChartMl) * 100));
 
   const avgMl = Math.round(totalWeekMl / days.length);
   const reachedCount = days.filter((d) => d.reached).length;
@@ -34,8 +35,8 @@ export function renderHistoryView(mainEl, state, selectedDayKey, handlers) {
     : null;
 
   const selectedLogs = [...getDayLogs(state, selectedDay.key)].reverse();
-  const remainingSelected = Math.max(0, goalMl - selectedDay.totalMl);
-  const surplusSelected = Math.max(0, selectedDay.totalMl - goalMl);
+  const remainingSelected = Math.max(0, selectedGoalMl - selectedDay.totalMl);
+  const surplusSelected = Math.max(0, selectedDay.totalMl - selectedGoalMl);
 
   let footerStatusText;
   if (selectedDay.totalMl === 0) {
@@ -75,13 +76,23 @@ export function renderHistoryView(mainEl, state, selectedDayKey, handlers) {
         </div>
       </section>
 
-      <section class="card-surface" aria-label="Grafico idratazione ultimi 7 giorni">
+      <section class="card-surface" aria-label="Grafico idratazione settimanale">
         <div class="chart-header">
           <div class="chart-title-wrap">
             <span class="dot-primary" aria-hidden="true"></span>
             <h3 class="section-heading">Idratazione giornaliera</h3>
           </div>
-          <span class="muted-sm tabular-num">Obiettivo ${formatVolume(goalMl, unit)}</span>
+          <span class="muted-sm tabular-num">Obiettivo ${formatVolume(selectedGoalMl, unit)}</span>
+        </div>
+
+        <div class="week-nav" role="group" aria-label="Navigazione settimane">
+          <button type="button" class="week-nav__btn" id="btn-week-prev" aria-label="Settimana precedente">
+            <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+          </button>
+          <span class="week-nav__label">${escapeHtml(win.rangeLabel)}</span>
+          <button type="button" class="week-nav__btn" id="btn-week-next" aria-label="Settimana successiva" ${win.isCurrentWeek ? 'disabled' : ''}>
+            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+          </button>
         </div>
 
         <div class="chart-frame">
@@ -246,6 +257,10 @@ export function renderHistoryView(mainEl, state, selectedDayKey, handlers) {
   `;
 
   mainEl.querySelector('#btn-empty-go-today')?.addEventListener('click', () => handlers.onNavigate('oggi'));
+  mainEl.querySelector('#btn-week-prev')?.addEventListener('click', () => handlers.onChangeWeek(win.weekOffset + 1));
+  mainEl.querySelector('#btn-week-next')?.addEventListener('click', () => {
+    if (win.weekOffset > 0) handlers.onChangeWeek(win.weekOffset - 1);
+  });
 
   mainEl.querySelectorAll('[data-day-key]').forEach((btn) => {
     btn.addEventListener('click', () => {

@@ -13,7 +13,8 @@ import {
   resetData,
   saveCustomPreset,
   saveData,
-  syncLevelUnlocks
+  syncLevelUnlocks,
+  updateBaseDailyGoal
 } from '../state.js';
 import { getFaceMarkup, renderMascotSVG } from '../mascots.js';
 import { renderContainerSvg } from './drinkIcons.js';
@@ -191,7 +192,7 @@ export function openCustomAmountModal(state, { onAddWater }) {
     drink.id === 'coca_zero'
       ? [
           { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass', drinkId: 'water' },
-          { ml: 135, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'tea' },
+          { ml: 150, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'coffee' },
           { ml: 250, label: 'Bicchiere', kind: 'glass', drinkId: 'water' },
           { ml: 1000, label: 'Bottiglia', kind: 'bottle_large', drinkId: 'water' },
           { ml: 1500, label: 'Caraffa', kind: 'bottle_large', drinkId: 'water' }
@@ -199,24 +200,39 @@ export function openCustomAmountModal(state, { onAddWater }) {
       : drink.id === 'tea'
         ? [
             { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass', drinkId: 'tea' },
-            { ml: 135, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'tea' },
+            { ml: 150, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'coffee' },
             { ml: 750, label: 'Borraccia', kind: 'borraccia', drinkId: 'tea' },
             { ml: 1000, label: 'Bottiglia', kind: 'bottle_large', drinkId: 'water' },
             { ml: 1500, label: 'Caraffa', kind: 'bottle_large', drinkId: 'water' }
           ]
-        : [
-            { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass', drinkId: 'water' },
-            { ml: 135, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'tea' },
-            { ml: 200, label: 'Tazza', kind: 'mug', drinkId: 'tea' },
-            { ml: 1000, label: 'Bottiglia', kind: 'bottle_large', drinkId: 'water' },
-            { ml: 1500, label: 'Caraffa', kind: 'bottle_large', drinkId: 'water' }
-          ];
+        : drink.id === 'coffee'
+          ? [
+              { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass', drinkId: 'water' },
+              { ml: 250, label: 'Bicchiere', kind: 'glass', drinkId: 'water' },
+              { ml: 1000, label: 'Bottiglia', kind: 'bottle_large', drinkId: 'water' }
+            ]
+          : [
+              { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass', drinkId: 'water' },
+              { ml: 150, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'coffee' },
+              { ml: 200, label: 'Tazza', kind: 'mug', drinkId: 'tea' },
+              { ml: 1000, label: 'Bottiglia', kind: 'bottle_large', drinkId: 'water' },
+              { ml: 1500, label: 'Caraffa', kind: 'bottle_large', drinkId: 'water' }
+            ];
 
   const renderPresetsStrip = () => {
     const saved = (state.customPresets || []).map((p) => ({
       ...p,
       isSaved: true,
-      kind: p.ml <= 160 ? 'half_glass' : p.ml <= 260 ? 'glass' : p.ml <= 550 ? 'bottle_small' : 'bottle_large'
+      kind:
+        p.drinkId === 'coffee'
+          ? 'cappuccino'
+          : p.ml <= 160
+            ? 'half_glass'
+            : p.ml <= 260
+              ? 'glass'
+              : p.ml <= 550
+                ? 'bottle_small'
+                : 'bottle_large'
     }));
     const all = [...saved, ...builtinPresets];
     return all
@@ -228,6 +244,7 @@ export function openCustomAmountModal(state, { onAddWater }) {
             class="custom-preset-btn"
             data-preset-ml="${p.ml}"
             data-preset-label="${escapeHtml(p.label)}"
+            data-preset-drink-id="${escapeHtml(p.drinkId || drink.id)}"
           >
             <span class="custom-preset-btn__icon">${renderContainerSvg(p.kind, p.drinkId || drink.id, 'custom-preset-svg')}</span>
             <span class="custom-preset-btn__name">${escapeHtml(p.label)}</span>
@@ -307,6 +324,7 @@ export function openCustomAmountModal(state, { onAddWater }) {
 
       const presetsStrip = sheet.querySelector('#custom-presets-strip');
       let selectedBuiltin = false;
+      let selectedPresetDrinkId = null;
 
       const bindPresetsStrip = () => {
         sheet.querySelectorAll('[data-preset-ml]').forEach((btn) => {
@@ -315,6 +333,7 @@ export function openCustomAmountModal(state, { onAddWater }) {
             amountInput.value = isOz ? String(Math.round((ml / 29.5735) * 10) / 10) : String(ml);
             labelInput.value = btn.dataset.presetLabel || '';
             selectedBuiltin = !btn.parentElement?.querySelector('[data-del-preset]');
+            selectedPresetDrinkId = btn.dataset.presetDrinkId || drink.id;
             sheet.querySelectorAll('[data-preset-ml]').forEach((el) => {
               el.classList.toggle('is-active', el === btn);
             });
@@ -340,6 +359,7 @@ export function openCustomAmountModal(state, { onAddWater }) {
       });
       labelInput.addEventListener('input', () => {
         selectedBuiltin = false;
+        selectedPresetDrinkId = null;
       });
       sheet.querySelector('#modal-cancel')?.addEventListener('click', closeModal);
       bindPresetsStrip();
@@ -358,12 +378,13 @@ export function openCustomAmountModal(state, { onAddWater }) {
         const ml = isOz ? Math.round(rawVal * 29.5735) : Math.round(rawVal);
         const clampedMl = Math.min(5000, Math.max(10, ml));
         const rawLabel = labelInput.value.trim().slice(0, 40);
+        const effectiveDrinkId = selectedPresetDrinkId || drink.id;
         if (rawLabel && !selectedBuiltin) {
-          saveCustomPreset(state, { label: rawLabel, ml: clampedMl, drinkId: drink.id });
+          saveCustomPreset(state, { label: rawLabel, ml: clampedMl, drinkId: effectiveDrinkId });
         }
-        const label = rawLabel || `${drink.label} personalizzata`;
+        const label = rawLabel || `${getDrinkMeta(effectiveDrinkId).label} personalizzata`;
         closeModal();
-        onAddWater(clampedMl, label);
+        onAddWater(clampedMl, label, effectiveDrinkId);
       });
     },
     { labelledBy: 'modal-title-custom' }
@@ -534,8 +555,7 @@ export function openLifestyleModal(state, { onUpdated }) {
         const activity = activitySelect.value;
         state.profile.weightKg = weight;
         state.profile.activity = activity;
-        state.dailyGoal = calculateSmartGoal(weight, activity);
-        saveData(state);
+        updateBaseDailyGoal(state, calculateSmartGoal(weight, activity));
         syncLevelUnlocks(state);
         closeModal();
         onUpdated();

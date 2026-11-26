@@ -319,9 +319,9 @@ export function renderMascotSVG(mascotOrLevel, percent, size = 'hero') {
     'M-440 16 Q-385 32 -330 16 T-220 16 T-110 16 T0 16 T110 16 T220 16 T330 16 T440 16 T550 16 T660 16 L660 320 L-440 320 Z';
 
   const overGoalSparkles =
-    percent >= 100 && size !== 'thumb'
+    size !== 'thumb'
       ? `
-        <g class="mascot-sparkles" fill="#2ad1bc" opacity="0.9">
+        <g ${isHero ? 'id="mascot-sparkles"' : ''} class="mascot-sparkles ${percent >= 100 ? 'is-visible' : ''}" fill="#2ad1bc">
           <path d="M36 52 L39 43 L42 52 L51 55 L42 58 L39 67 L36 58 L27 55 Z"/>
           <path d="M180 42 L182.5 35 L185 42 L192 44.5 L185 47 L182.5 54 L180 47 L173 44.5 Z" fill="#fb8a67"/>
         </g>

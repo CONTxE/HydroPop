@@ -15,9 +15,10 @@
 
 const STORAGE_KEY = 'hydropop_data_v3';
 const VALID_UNITS = new Set(['ml', 'oz']);
-const VALID_DRINKS = new Set(['water', 'tea', 'coca_zero']);
+const VALID_DRINKS = new Set(['water', 'tea', 'coca_zero', 'coffee']);
 const VALID_ACTIVITIES = new Set(['light', 'moderate', 'active']);
 const VALID_INTERVALS = new Set([60, 90, 120]);
+const VALID_THEMES = new Set(['system', 'light', 'dark']);
 const VALID_URINE_CHECKS = new Set([
   'transparent',
   'pale_straw',
@@ -93,7 +94,8 @@ export function createDefaultData() {
       wakeTime: '07:30',
       sleepTime: '23:00',
       intervalMinutes: 90,
-      soundEnabled: true
+      soundEnabled: true,
+      theme: 'system'
     },
     lastActiveDate: dateKey(),
     lastSavedAt: Date.now(),
@@ -161,9 +163,17 @@ function sanitizeLoadedData(raw) {
       const urineChecks = sanitizeUrineChecksList(dayVal);
       const dayEntry = { totalMl, sips };
       if (urineChecks.length > 0) dayEntry.urineChecks = urineChecks;
+      const snapGoalNum = Number(dayVal.goalMl);
+      if (Number.isFinite(snapGoalNum) && snapGoalNum >= 500 && snapGoalNum <= 6000) {
+        dayEntry.goalMl = Math.round(snapGoalNum);
+      }
       const overrideNum = Number(dayVal.goalOverrideMl);
       if (Number.isFinite(overrideNum) && overrideNum >= 500 && overrideNum <= 6000) {
         dayEntry.goalOverrideMl = Math.round(overrideNum);
+      }
+      const bonusNum = Number(dayVal.intensityBonusMl);
+      if (Number.isFinite(bonusNum) && bonusNum > 0 && bonusNum <= 2000) {
+        dayEntry.intensityBonusMl = Math.round(bonusNum);
       }
       if (dayVal.adaptiveDismissed === true) {
         dayEntry.adaptiveDismissed = true;
@@ -211,7 +221,8 @@ function sanitizeLoadedData(raw) {
     soundEnabled:
       typeof rawSettings.soundEnabled === 'boolean'
         ? rawSettings.soundEnabled
-        : defaults.settings.soundEnabled
+        : defaults.settings.soundEnabled,
+    theme: VALID_THEMES.has(rawSettings.theme) ? rawSettings.theme : defaults.settings.theme
   };
 
   const lastActiveDate =

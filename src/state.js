@@ -12,7 +12,8 @@ export { dateKey, exportBackupJson, importBackupJson, loadData, resetData, saveD
 export const DRINK_TYPES = [
   { id: 'water', label: 'Acqua', detail: 'Acqua naturale', factor: 1.0, icon: 'water_drop', tone: 'primary' },
   { id: 'coca_zero', label: 'Coca Zero', detail: 'Bibita senza zuccheri', factor: 0.85, icon: 'local_drink', tone: 'neutral' },
-  { id: 'tea', label: 'Tè e Tisane', detail: 'Tè o infuso', factor: 0.95, icon: 'emoji_food_beverage', tone: 'secondary' }
+  { id: 'tea', label: 'Tè e Tisane', detail: 'Tè o infuso', factor: 0.95, icon: 'emoji_food_beverage', tone: 'secondary' },
+  { id: 'coffee', label: 'Caffè / Cappuccino', detail: 'Espresso o cappuccino', factor: 0.8, icon: 'local_cafe', tone: 'neutral' }
 ];
 
 export const URINE_CHECK_LEVELS = [
@@ -54,7 +55,7 @@ export const URINE_CHECK_LEVELS = [
     description: 'Il corpo sta risparmiando acqua: bevi un bicchiere adesso.',
     actionMl: 250,
     actionLabel: '+250 ml subito',
-    facePercent: 55
+    facePercent: 35
   },
   {
     id: 'amber',
@@ -173,12 +174,126 @@ export function getUrineCheckMeta(checkId) {
 const URINE_SNOOZE_KEY = 'hydropop_urine_snooze_until';
 const DEHYDRATION_LEVELS = new Set(['dark_yellow', 'amber', 'brown']);
 
+function ensureDayEntry(state, key = dateKey()) {
+  if (!state.logs[key]) {
+    state.logs[key] = {
+      totalMl: 0,
+      sips: [],
+      goalMl: Math.max(500, state.dailyGoal)
+    };
+  } else if (!Number.isFinite(state.logs[key].goalMl) || state.logs[key].goalMl < 500) {
+    state.logs[key].goalMl = Math.max(500, state.dailyGoal);
+  }
+  return state.logs[key];
+}
+
+function parseTimeMinutes(hhmm, fallbackMin) {
+  if (typeof hhmm !== 'string') return fallbackMin;
+  const parts = hhmm.split(':');
+  if (parts.length !== 2) return fallbackMin;
+  const h = Number(parts[0]);
+  const m = Number(parts[1]);
+  if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+    return fallbackMin;
+  }
+  return h * 60 + m;
+}
+
 export function getEffectiveDailyGoal(state, key = dateKey()) {
   const entry = state.logs?.[key];
+  let base;
   if (entry && Number.isFinite(entry.goalOverrideMl) && entry.goalOverrideMl >= 500) {
-    return entry.goalOverrideMl;
+    base = entry.goalOverrideMl;
+  } else if (entry && Number.isFinite(entry.goalMl) && entry.goalMl >= 500) {
+    base = entry.goalMl;
+  } else {
+    base = Math.max(500, state.dailyGoal);
   }
-  return Math.max(500, state.dailyGoal);
+  const bonus = entry && Number.isFinite(entry.intensityBonusMl) && entry.intensityBonusMl > 0
+    ? entry.intensityBonusMl
+    : 0;
+  return base + bonus;
+}
+
+export function hasTodayIntensityBonus(state, key = dateKey()) {
+  const entry = state.logs?.[key];
+  return Boolean(entry && Number.isFinite(entry.intensityBonusMl) && entry.intensityBonusMl > 0);
+}
+
+export function toggleTodayIntensityBonus(state, bonusMl = 500) {
+  syncDayRollover(state);
+  const key = dateKey();
+  const entry = ensureDayEntry(state, key);
+  if (entry.intensityBonusMl > 0) {
+    delete entry.intensityBonusMl;
+  } else {
+    entry.intensityBonusMl = bonusMl;
+  }
+  saveData(state);
+  return hasTodayIntensityBonus(state, key);
+}
+
+export function updateBaseDailyGoal(state, nextMl) {
+  const clamped = Math.min(5000, Math.max(500, Math.round(nextMl)));
+  state.dailyGoal = clamped;
+  const today = dateKey();
+  if (state.logs?.[today]) {
+    state.logs[today].goalMl = clamped;
+  }
+  saveData(state);
+  return clamped;
+}
+
+export function getHydrationPace(state, nowDate = new Date()) {
+  const key = dateKey(nowDate);
+  const goalMl = getEffectiveDailyGoal(state, key);
+  const totalMl = getDayTotalMl(state, key);
+  if (totalMl >= goalMl) {
+    return { inWindow: false, reached: true, expectedMl: goalMl, totalMl, diffMl: totalMl - goalMl, behindMl: 0, status: 'reached' };
+  }
+
+  const wakeMin = parseTimeMinutes(state.settings?.wakeTime, 7 * 60 + 30);
+  const sleepMin = parseTimeMinutes(state.settings?.sleepTime, 23 * 60);
+  const nowMin = nowDate.getHours() * 60 + nowDate.getMinutes();
+
+  let elapsedMin;
+  let spanMin;
+  if (sleepMin > wakeMin) {
+    if (nowMin < wakeMin || nowMin >= sleepMin) {
+      return { inWindow: false, reached: false, expectedMl: 0, totalMl, diffMl: 0, behindMl: 0, status: 'outside' };
+    }
+    elapsedMin = nowMin - wakeMin;
+    spanMin = sleepMin - wakeMin;
+  } else {
+    // Overnight window
+    spanMin = 24 * 60 - wakeMin + sleepMin;
+    if (nowMin >= wakeMin) {
+      elapsedMin = nowMin - wakeMin;
+    } else if (nowMin < sleepMin) {
+      elapsedMin = 24 * 60 - wakeMin + nowMin;
+    } else {
+      return { inWindow: false, reached: false, expectedMl: 0, totalMl, diffMl: 0, behindMl: 0, status: 'outside' };
+    }
+  }
+
+  if (spanMin < 60 || elapsedMin < 30) {
+    return { inWindow: false, reached: false, expectedMl: 0, totalMl, diffMl: 0, behindMl: 0, status: 'outside' };
+  }
+
+  const fraction = Math.min(1, Math.max(0, elapsedMin / spanMin));
+  const expectedMl = Math.round((goalMl * fraction) / 50) * 50;
+  const diffMl = totalMl - expectedMl;
+  const behindMl = Math.max(0, expectedMl - totalMl);
+
+  return {
+    inWindow: true,
+    reached: false,
+    expectedMl,
+    totalMl,
+    diffMl,
+    behindMl,
+    status: behindMl >= 150 ? 'behind' : 'on-track'
+  };
 }
 
 export function getDayUrineChecks(state, key = dateKey()) {
@@ -218,9 +333,7 @@ export function saveUrineCheck(state, checkId, hasSupplements = false) {
   syncDayRollover(state);
   const key = dateKey();
   const meta = getUrineCheckMeta(checkId);
-  if (!state.logs[key]) {
-    state.logs[key] = { totalMl: 0, sips: [] };
-  }
+  const entry = ensureDayEntry(state, key);
   const checks = getDayUrineChecks(state, key).slice();
   checks.push({
     level: meta.id,
@@ -228,8 +341,8 @@ export function saveUrineCheck(state, checkId, hasSupplements = false) {
     timestamp: Date.now(),
     hasSupplements: Boolean(hasSupplements)
   });
-  state.logs[key].urineChecks = checks;
-  delete state.logs[key].urineCheck;
+  entry.urineChecks = checks;
+  delete entry.urineCheck;
   saveData(state);
   return getDayUrineCheck(state, key);
 }
@@ -244,9 +357,21 @@ export function snoozeUrinePrompt(hours = 2) {
 
 export function shouldShowUrinePrompt(state, nowDate = new Date()) {
   const minsOfDay = nowDate.getHours() * 60 + nowDate.getMinutes();
-  // Avoid night window 23:30 - 07:30
-  if (minsOfDay >= 23 * 60 + 30 || minsOfDay < 7 * 60 + 30) {
-    return false;
+  const wakeMin = parseTimeMinutes(state.settings?.wakeTime, 7 * 60 + 30);
+  const sleepMin = parseTimeMinutes(state.settings?.sleepTime, 23 * 60);
+
+  let elapsedSinceWake = -1;
+  if (sleepMin > wakeMin) {
+    if (minsOfDay < wakeMin || minsOfDay >= sleepMin) return false;
+    elapsedSinceWake = minsOfDay - wakeMin;
+  } else {
+    if (minsOfDay >= wakeMin) {
+      elapsedSinceWake = minsOfDay - wakeMin;
+    } else if (minsOfDay < sleepMin) {
+      elapsedSinceWake = 24 * 60 - wakeMin + minsOfDay;
+    } else {
+      return false;
+    }
   }
 
   try {
@@ -258,8 +383,8 @@ export function shouldShowUrinePrompt(state, nowDate = new Date()) {
 
   const checks = getDayUrineChecks(state);
   if (checks.length === 0) {
-    // Start prompting only after 08:30 if no check yet today
-    return minsOfDay >= 8 * 60 + 30;
+    // Start prompting 60 min after user's configured wakeTime
+    return elapsedSinceWake >= 60;
   }
 
   const lastTs = checks[checks.length - 1].timestamp || 0;
@@ -322,23 +447,23 @@ export function getAdaptiveGoalSuggestion(state, nowDate = new Date()) {
 
 export function applyAdaptiveGoalAction(state, action) {
   const key = dateKey();
-  if (!state.logs[key]) {
-    state.logs[key] = { totalMl: 0, sips: [] };
-  }
+  const entry = ensureDayEntry(state, key);
   if (action === 'increase_base') {
     state.dailyGoal = Math.min(5000, state.dailyGoal + 300);
-    delete state.logs[key].goalOverrideMl;
-    state.logs[key].adaptiveDismissed = true;
+    entry.goalMl = state.dailyGoal;
+    delete entry.goalOverrideMl;
+    entry.adaptiveDismissed = true;
   } else if (action === 'increase_today') {
-    const currentEffective = getEffectiveDailyGoal(state, key);
-    state.logs[key].goalOverrideMl = Math.min(6000, currentEffective + 300);
-    state.logs[key].adaptiveDismissed = true;
+    const currentBase = entry.goalOverrideMl || entry.goalMl || state.dailyGoal;
+    entry.goalOverrideMl = Math.min(6000, currentBase + 300);
+    entry.adaptiveDismissed = true;
   } else if (action === 'decrease_base') {
     state.dailyGoal = Math.max(1000, state.dailyGoal - 250);
-    delete state.logs[key].goalOverrideMl;
-    state.logs[key].adaptiveDismissed = true;
+    entry.goalMl = state.dailyGoal;
+    delete entry.goalOverrideMl;
+    entry.adaptiveDismissed = true;
   } else {
-    state.logs[key].adaptiveDismissed = true;
+    entry.adaptiveDismissed = true;
   }
   saveData(state);
 }
@@ -393,12 +518,12 @@ export function syncDayRollover(state) {
  * e aggiorna unlockedLevel / selectedMascot se si raggiunge un nuovo traguardo.
  */
 export function getProgressionStats(state) {
-  const goal = state.dailyGoal;
   let completedDays = 0;
 
   for (const key of Object.keys(state.logs || {})) {
     const total = getDayTotalMl(state, key);
-    if (total >= goal) {
+    const dayGoal = getEffectiveDailyGoal(state, key);
+    if (total >= dayGoal) {
       completedDays += 1;
     }
   }
@@ -468,11 +593,9 @@ export function addDrinkLog(state, { amountMl, label, drinkId }) {
     timestamp: now
   };
 
-  if (!state.logs[key]) {
-    state.logs[key] = { totalMl: 0, sips: [] };
-  }
-  state.logs[key].sips.push(sip);
-  state.logs[key].totalMl = state.logs[key].sips.reduce(
+  const entry = ensureDayEntry(state, key);
+  entry.sips.push(sip);
+  entry.totalMl = entry.sips.reduce(
     (sum, s) => sum + (s.effectiveMl ?? s.amountMl),
     0
   );
@@ -502,43 +625,60 @@ export function removeLogById(state, id, key = dateKey()) {
   return removed;
 }
 
-export function getLast7Days(state) {
+export function getDaysWindow(state, weekOffset = 0) {
+  const safeOffset = Math.max(0, Math.floor(Number(weekOffset) || 0));
   const weekdays = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
   const today = new Date();
+  const todayKey = dateKey(today);
+  const endDate = new Date(today);
+  endDate.setDate(today.getDate() - safeOffset * 7);
   const days = [];
 
   for (let i = 6; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(today.getDate() - i);
+    const d = new Date(endDate);
+    d.setDate(endDate.getDate() - i);
     const key = dateKey(d);
     const totalMl = getDayTotalMl(state, key);
+    const goalMl = getEffectiveDailyGoal(state, key);
     const urineCheck = getDayUrineCheck(state, key);
     days.push({
       key,
       dayShort: weekdays[d.getDay()],
       dateLabel: d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }),
       totalMl,
-      reached: totalMl >= getEffectiveDailyGoal(state, key),
-      isToday: i === 0,
+      goalMl,
+      reached: totalMl >= goalMl,
+      isToday: key === todayKey,
       urineCheck
     });
   }
-  return days;
+
+  const rangeLabel =
+    safeOffset === 0
+      ? 'Ultimi 7 giorni'
+      : `${days[0].dateLabel} – ${days[days.length - 1].dateLabel}`;
+
+  return { days, rangeLabel, weekOffset: safeOffset, isCurrentWeek: safeOffset === 0 };
+}
+
+export function getLast7Days(state) {
+  return getDaysWindow(state, 0).days;
 }
 
 export function calculateStreak(state) {
-  const goal = state.dailyGoal;
   let streak = 0;
   const today = new Date();
+  const todayKey = dateKey(today);
 
-  const todayReached = getDayTotalMl(state, dateKey(today)) >= goal;
+  const todayReached = getDayTotalMl(state, todayKey) >= getEffectiveDailyGoal(state, todayKey);
   const startOffset = todayReached ? 0 : 1;
 
   for (let i = startOffset; i < 90; i++) {
     const d = new Date(today);
     d.setDate(today.getDate() - i);
-    const total = getDayTotalMl(state, dateKey(d));
-    if (total >= goal) {
+    const dk = dateKey(d);
+    const total = getDayTotalMl(state, dk);
+    if (total >= getEffectiveDailyGoal(state, dk)) {
       streak++;
     } else {
       break;

@@ -19,6 +19,13 @@ export function getDrinkPalette(drinkId) {
         accent: '#5b21b6',
         glassTint: '#f3e8ff'
       };
+    case 'coffee':
+      return {
+        liquidTop: '#a47148',
+        liquidBot: '#4a2c1d',
+        accent: '#3e2314',
+        glassTint: '#f5ebe0'
+      };
     case 'coca_zero':
       return {
         liquidTop: '#3b3330',

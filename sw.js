@@ -1,4 +1,5 @@
-const CACHE_NAME = 'hydropop-v19';
+const CACHE_NAME = 'hydropop-v20';
+const FONT_CACHE_NAME = 'hydropop-fonts-v1';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
@@ -33,12 +34,11 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  const keep = new Set([CACHE_NAME, FONT_CACHE_NAME]);
   event.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))
-      )
+      .then((keys) => Promise.all(keys.filter((key) => !keep.has(key)).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
@@ -47,10 +47,35 @@ function isStaticIconRequest(pathname) {
   return pathname.includes('/icons/') || /\.(png|svg|ico|webp)$/i.test(pathname);
 }
 
+function isGoogleFontsOrigin(origin) {
+  return origin === 'https://fonts.googleapis.com' || origin === 'https://fonts.gstatic.com';
+}
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
+
+  // Google Fonts & Material Symbols: cache-first with background refresh for reliable offline icons/fonts
+  if (isGoogleFontsOrigin(url.origin)) {
+    event.respondWith(
+      caches.open(FONT_CACHE_NAME).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          const networkFetch = fetch(event.request)
+            .then((response) => {
+              if (response && (response.ok || response.type === 'opaque')) {
+                cache.put(event.request, response.clone());
+              }
+              return response;
+            })
+            .catch(() => cached);
+          return cached || networkFetch;
+        })
+      )
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   // Icons: cache-first with background refresh
@@ -72,23 +97,27 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML, JS, CSS, manifest: network-first with cache fallback so mobile deploys update immediately
+  // HTML, JS, CSS, manifest: stale-while-revalidate for instant launch + background updates
   event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        if (response && response.ok && response.type === 'basic') {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        }
-        return response;
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(event.request).then((cached) => {
+        const networkFetch = fetch(event.request)
+          .then((response) => {
+            if (response && response.ok && response.type === 'basic') {
+              cache.put(event.request, response.clone());
+            }
+            return response;
+          })
+          .catch(async () => {
+            if (cached) return cached;
+            if (event.request.mode === 'navigate') {
+              const fallback = await cache.match('./index.html');
+              if (fallback) return fallback;
+            }
+            return new Response('Offline', { status: 503, statusText: 'Offline' });
+          });
+        return cached || networkFetch;
       })
-      .catch(async () => {
-        const cached = await caches.match(event.request);
-        if (cached) return cached;
-        if (event.request.mode === 'navigate') {
-          return caches.match('./index.html');
-        }
-        return new Response('Offline', { status: 503, statusText: 'Offline' });
-      })
+    )
   );
 });

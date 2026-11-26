@@ -10,8 +10,10 @@ import {
   getDayUrineCheck,
   getDrinkMeta,
   getEffectiveDailyGoal,
+  getHydrationPace,
   getLevelMeta,
   getProgressionStats,
+  hasTodayIntensityBonus,
   saveData,
   shouldShowUrinePrompt
 } from '../state.js';
@@ -38,9 +40,16 @@ const TEA_PRESETS = [
   { ml: 500, name: 'Bottiglietta', kind: 'bottle_small', cls: 'quick-btn--tea' }
 ];
 
+const COFFEE_PRESETS = [
+  { ml: 40, name: 'Espresso', kind: 'mug', cls: 'quick-btn--coffee' },
+  { ml: 150, name: 'Cappuccino', kind: 'cappuccino', cls: 'quick-btn--coffee-featured' },
+  { ml: 220, name: 'Caffè lungo', kind: 'mug', cls: 'quick-btn--coffee' }
+];
+
 function getQuickPresets(drinkId) {
   if (drinkId === 'coca_zero') return COCA_ZERO_PRESETS;
   if (drinkId === 'tea') return TEA_PRESETS;
+  if (drinkId === 'coffee') return COFFEE_PRESETS;
   return STANDARD_PRESETS;
 }
 
@@ -76,6 +85,8 @@ function computeTodayMetrics(state) {
   const todayCheck = getDayUrineCheck(state);
   const suggestion = getAdaptiveGoalSuggestion(state);
   const showPrompt = shouldShowUrinePrompt(state);
+  const pace = getHydrationPace(state);
+  const intensityActive = hasTodayIntensityBonus(state);
   const prog = getProgressionStats(state);
   const activeLvl = getLevelMeta(state.selectedMascot);
 
@@ -108,6 +119,8 @@ function computeTodayMetrics(state) {
     todayCheck,
     suggestion,
     showPrompt,
+    pace,
+    intensityActive,
     prog,
     activeLvl,
     levelProgressText,
@@ -158,6 +171,18 @@ export function renderTodayView(mainEl, state, handlers) {
             <span class="hero-target tabular-num" id="today-target">/ ${formatVolume(m.goalMl, m.unit)}</span>
           </div>
           <p class="hero-message" id="today-message">${m.messageHtml}</p>
+          <div
+            class="pace-pill ${m.pace.inWindow && !reached ? (m.pace.status === 'behind' ? 'pace-pill--behind' : 'pace-pill--ok') : ''}"
+            id="today-pace-pill"
+            ${m.pace.inWindow && !reached ? '' : 'hidden'}
+          >
+            <span class="pace-pill__dot" aria-hidden="true"></span>
+            <span id="today-pace-text">${
+              m.pace.status === 'behind'
+                ? `Indietro di ${formatVolume(m.pace.behindMl, m.unit)} sul ritmo di oggi`
+                : 'In linea col ritmo'
+            }</span>
+          </div>
         </div>
 
         <button type="button" class="xp-card" id="btn-xp-evolution">
@@ -340,6 +365,19 @@ export function renderTodayView(mainEl, state, handlers) {
                 : ''
             }
           </button>
+
+          <button
+            type="button"
+            class="liquid-intensity-pill ${m.intensityActive ? 'is-active' : ''}"
+            id="btn-intensity-toggle"
+            aria-pressed="${m.intensityActive}"
+          >
+            <span class="liquid-intensity-pill__icon" aria-hidden="true">
+              <span class="material-symbols-outlined icon-filled">local_fire_department</span>
+            </span>
+            <span class="liquid-intensity-pill__label">Giornata intensa</span>
+            <span class="liquid-intensity-pill__badge tabular-num">+500 ml</span>
+          </button>
         </div>
       </section>
     </div>
@@ -349,6 +387,7 @@ export function renderTodayView(mainEl, state, handlers) {
   mainEl.querySelector('#btn-open-evolution')?.addEventListener('click', handlers.onOpenEvolution);
   mainEl.querySelector('#btn-xp-evolution')?.addEventListener('click', handlers.onOpenEvolution);
   mainEl.querySelector('#btn-urine-check')?.addEventListener('click', handlers.onOpenUrineCheck);
+  mainEl.querySelector('#btn-intensity-toggle')?.addEventListener('click', handlers.onToggleIntensity);
   mainEl.querySelector('#btn-urine-prompt-no')?.addEventListener('click', handlers.onPromptSnooze);
   mainEl.querySelector('#btn-urine-quick-add')?.addEventListener('click', handlers.onQuickRehydrate);
   mainEl.querySelector('#btn-urine-followup-close')?.addEventListener('click', handlers.onDismissFollowup);
@@ -367,10 +406,13 @@ export function renderTodayView(mainEl, state, handlers) {
 
   const stageEl = mainEl.querySelector('#mascot-stage');
   attachMascotInteractions(stageEl);
+  stageEl?.addEventListener('click', () => {
+    handlers.onMascotTap({ fromClick: true });
+  });
   stageEl?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      handlers.onMascotTap();
+      handlers.onMascotTap({ fromClick: false });
     }
   });
 
@@ -380,7 +422,7 @@ export function renderTodayView(mainEl, state, handlers) {
         const ml = Number(btn.dataset.addMl);
         const drink = getDrinkMeta(state.settings.selectedDrink);
         const label =
-          drink.id === 'water' || drink.id === 'coca_zero'
+          drink.id === 'water' || drink.id === 'coca_zero' || drink.id === 'coffee'
             ? btn.dataset.addLabel
             : `${drink.label} (${btn.dataset.addLabel})`;
 
@@ -453,6 +495,9 @@ export function updateTodayViewInPlace(mainEl, state, { addedEffectiveMl = 0, ju
   currentEl.textContent = formatVolume(m.totalMl, m.unit, false);
   if (targetEl) targetEl.textContent = `/ ${formatVolume(m.goalMl, m.unit)}`;
 
+  const goalPillVal = view.querySelector('#btn-go-goal .tabular-num');
+  if (goalPillVal) goalPillVal.textContent = formatVolume(m.goalMl, m.unit);
+
   if (badgeEl) {
     badgeEl.classList.toggle('is-reached', reached);
     const badgeIcon = badgeEl.querySelector('.material-symbols-outlined');
@@ -460,6 +505,32 @@ export function updateTodayViewInPlace(mainEl, state, { addedEffectiveMl = 0, ju
   }
   if (pctEl) pctEl.textContent = `${m.percent}%`;
   if (msgEl) msgEl.innerHTML = m.messageHtml;
+
+  const pacePill = view.querySelector('#today-pace-pill');
+  const paceText = view.querySelector('#today-pace-text');
+  if (pacePill && paceText) {
+    const showPace = m.pace.inWindow && !reached;
+    pacePill.hidden = !showPace;
+    pacePill.classList.toggle('pace-pill--ok', showPace && m.pace.status !== 'behind');
+    pacePill.classList.toggle('pace-pill--behind', showPace && m.pace.status === 'behind');
+    if (showPace) {
+      paceText.textContent =
+        m.pace.status === 'behind'
+          ? `Indietro di ${formatVolume(m.pace.behindMl, m.unit)} sul ritmo di oggi`
+          : 'In linea col ritmo';
+    }
+  }
+
+  const sparklesEl = view.querySelector('#mascot-sparkles');
+  if (sparklesEl) {
+    sparklesEl.classList.toggle('is-visible', reached);
+  }
+
+  const intensityBtn = view.querySelector('#btn-intensity-toggle');
+  if (intensityBtn) {
+    intensityBtn.classList.toggle('is-active', m.intensityActive);
+    intensityBtn.setAttribute('aria-pressed', String(m.intensityActive));
+  }
 
   if (xpLabel) xpLabel.textContent = m.levelProgressText;
   if (xpPct) xpPct.textContent = `${m.prog.progressToNextPct}%`;
@@ -538,4 +609,12 @@ export function updateTodayViewInPlace(mainEl, state, { addedEffectiveMl = 0, ju
   }
 
   return true;
+}
+
+export function refreshTodayLastSip(mainEl, state) {
+  const lastSipEl = mainEl?.querySelector('#today-last-sip');
+  if (!lastSipEl) return;
+  const todayLogs = getDayLogs(state);
+  const lastLog = todayLogs[todayLogs.length - 1] || null;
+  lastSipEl.textContent = formatRelativeTime(lastLog?.timestamp);
 }
