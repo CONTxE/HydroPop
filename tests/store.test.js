@@ -2,6 +2,16 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  DRINK_TYPES,
+  formatQuickSipLabel,
+  getDrinkMeta,
+  getDrinkPalette,
+  getModalBuiltinPresets,
+  getQuickPresets,
+  inferContainerKind,
+  normalizeDrinkId
+} from '../src/drinks.js';
+import {
   LAST_REMINDER_KEY,
   STORAGE_KEY,
   URINE_SNOOZE_KEY,
@@ -9,6 +19,49 @@ import {
   createMemoryStorageAdapter
 } from '../src/storage.js';
 import { createHydrationStore, formatRelativeTime } from '../src/state.js';
+
+describe('HydroPop Drinks Catalog (src/drinks.js)', () => {
+  it('espone catalogo canonico coerente con validazione e normalizzazione alias legacy', () => {
+    assert.deepEqual(
+      DRINK_TYPES.map((d) => d.id),
+      ['water', 'coca_zero', 'tea', 'coffee']
+    );
+
+    // Alias legacy infusion -> tea e fallback su water
+    assert.equal(normalizeDrinkId('infusion'), 'tea');
+    assert.equal(normalizeDrinkId('coffee'), 'coffee');
+    assert.equal(normalizeDrinkId('unknown_drink'), 'water');
+    assert.equal(normalizeDrinkId(null, 'tea'), 'tea');
+
+    // getDrinkMeta e getDrinkPalette risolvono alias legacy verso tea
+    assert.equal(getDrinkMeta('infusion').id, 'tea');
+    assert.deepEqual(getDrinkPalette('infusion'), getDrinkPalette('tea'));
+    assert.equal(getDrinkPalette('water').accent, '#00695c');
+  });
+
+  it('fornisce preset rapidi, preset modale, etichette rapide ed euristica contenitore', () => {
+    assert.equal(getQuickPresets('water').length, 3);
+    assert.equal(getQuickPresets('coca_zero')[1].kind, 'mc_medium');
+    assert.deepEqual(getQuickPresets('infusion'), getQuickPresets('tea'));
+
+    assert.equal(getModalBuiltinPresets('coffee').length, 3);
+    assert.equal(getModalBuiltinPresets('tea').length, 5);
+
+    // Regola label rapida: solo tea/infusion antepone il nome bevanda
+    assert.equal(formatQuickSipLabel('water', 'Bicchiere'), 'Bicchiere');
+    assert.equal(formatQuickSipLabel('coca_zero', 'Lattina'), 'Lattina');
+    assert.equal(formatQuickSipLabel('coffee', 'Espresso'), 'Espresso');
+    assert.equal(formatQuickSipLabel('tea', 'Tazza'), 'Tè e Tisane (Tazza)');
+    assert.equal(formatQuickSipLabel('infusion', 'Tazza'), 'Tè e Tisane (Tazza)');
+
+    // Euristica contenitore per preset personalizzati salvati
+    assert.equal(inferContainerKind(150, 'coffee'), 'cappuccino');
+    assert.equal(inferContainerKind(120, 'water'), 'half_glass');
+    assert.equal(inferContainerKind(250, 'water'), 'glass');
+    assert.equal(inferContainerKind(500, 'tea'), 'bottle_small');
+    assert.equal(inferContainerKind(1000, 'water'), 'bottle_large');
+  });
+});
 
 describe('HydroPop Deep Store', () => {
   it('gestisce il rollover di mezzanotte senza mascherarlo al salvataggio impostazioni', () => {

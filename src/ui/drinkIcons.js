@@ -1,48 +1,9 @@
+import { getDrinkPalette } from '../drinks.js';
+
 /**
  * Illustrazioni SVG realistiche per i contenitori delle bevande HydroPop,
  * colorate dinamicamente in base alla bevanda attiva.
  */
-
-export function getDrinkPalette(drinkId) {
-  switch (drinkId) {
-    case 'tea':
-      return {
-        liquidTop: '#fcd34d',
-        liquidBot: '#d97706',
-        accent: '#92400e',
-        glassTint: '#fef3c7'
-      };
-    case 'infusion':
-      return {
-        liquidTop: '#ddd6fe',
-        liquidBot: '#8b5cf6',
-        accent: '#5b21b6',
-        glassTint: '#f3e8ff'
-      };
-    case 'coffee':
-      return {
-        liquidTop: '#a47148',
-        liquidBot: '#4a2c1d',
-        accent: '#3e2314',
-        glassTint: '#f5ebe0'
-      };
-    case 'coca_zero':
-      return {
-        liquidTop: '#3b3330',
-        liquidBot: '#181414',
-        accent: '#dc2626',
-        glassTint: '#e5e7eb'
-      };
-    case 'water':
-    default:
-      return {
-        liquidTop: '#74f7e4',
-        liquidBot: '#14b8a6',
-        accent: '#00695c',
-        glassTint: '#e0f7fa'
-      };
-  }
-}
 
 export function renderContainerSvg(kind, drinkId = 'water', cls = 'drink-svg') {
   const p = getDrinkPalette(drinkId);

@@ -1,3 +1,4 @@
+import { getDrinkMeta } from './drinks.js';
 import {
   LAST_REMINDER_KEY,
   TIME_RE,
@@ -27,13 +28,6 @@ export const GOAL_LIMITS = Object.freeze({
   MIN_SMART: 1200,
   MAX_SMART: 3600
 });
-
-export const DRINK_TYPES = [
-  { id: 'water', label: 'Acqua', detail: 'Acqua naturale', factor: 1.0, icon: 'water_drop', tone: 'primary' },
-  { id: 'coca_zero', label: 'Coca Zero', detail: 'Bibita senza zuccheri', factor: 0.85, icon: 'local_drink', tone: 'neutral' },
-  { id: 'tea', label: 'Tè e Tisane', detail: 'Tè o infuso', factor: 0.95, icon: 'emoji_food_beverage', tone: 'secondary' },
-  { id: 'coffee', label: 'Caffè / Cappuccino', detail: 'Espresso o cappuccino', factor: 0.8, icon: 'local_cafe', tone: 'neutral' }
-];
 
 export const URINE_CHECK_LEVELS = [
   {
@@ -150,11 +144,6 @@ export const EVOLUTION_LEVELS = [
 ];
 
 const DEHYDRATION_LEVELS = new Set(['dark_yellow', 'amber', 'brown']);
-
-export function getDrinkMeta(drinkId) {
-  const normalized = drinkId === 'infusion' ? 'tea' : drinkId;
-  return DRINK_TYPES.find((d) => d.id === normalized) || DRINK_TYPES[0];
-}
 
 export function getUrineCheckMeta(checkId) {
   return URINE_CHECK_LEVELS.find((c) => c.id === checkId) || URINE_CHECK_LEVELS[2];

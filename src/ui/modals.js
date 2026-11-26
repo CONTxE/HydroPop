@@ -1,8 +1,12 @@
 import {
+  getDrinkMeta,
+  getModalBuiltinPresets,
+  inferContainerKind
+} from '../drinks.js';
+import {
   EVOLUTION_LEVELS,
   URINE_CHECK_LEVELS,
   formatVolume,
-  getDrinkMeta,
   getLevelMeta,
   getUrineCheckMeta
 } from '../state.js';
@@ -179,51 +183,13 @@ export function openCustomAmountModal(store, { onAddWater }) {
   const stepVal = isOz ? '0.5' : '10';
   const unitLabel = isOz ? 'fl oz' : 'ml';
 
-  const builtinPresets =
-    drink.id === 'coca_zero'
-      ? [
-          { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass', drinkId: 'water' },
-          { ml: 150, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'coffee' },
-          { ml: 250, label: 'Bicchiere', kind: 'glass', drinkId: 'water' },
-          { ml: 1000, label: 'Bottiglia', kind: 'bottle_large', drinkId: 'water' },
-          { ml: 1500, label: 'Caraffa', kind: 'bottle_large', drinkId: 'water' }
-        ]
-      : drink.id === 'tea'
-        ? [
-            { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass', drinkId: 'tea' },
-            { ml: 150, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'coffee' },
-            { ml: 750, label: 'Borraccia', kind: 'borraccia', drinkId: 'tea' },
-            { ml: 1000, label: 'Bottiglia', kind: 'bottle_large', drinkId: 'water' },
-            { ml: 1500, label: 'Caraffa', kind: 'bottle_large', drinkId: 'water' }
-          ]
-        : drink.id === 'coffee'
-          ? [
-              { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass', drinkId: 'water' },
-              { ml: 250, label: 'Bicchiere', kind: 'glass', drinkId: 'water' },
-              { ml: 1000, label: 'Bottiglia', kind: 'bottle_large', drinkId: 'water' }
-            ]
-          : [
-              { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass', drinkId: 'water' },
-              { ml: 150, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'coffee' },
-              { ml: 200, label: 'Tazza', kind: 'mug', drinkId: 'tea' },
-              { ml: 1000, label: 'Bottiglia', kind: 'bottle_large', drinkId: 'water' },
-              { ml: 1500, label: 'Caraffa', kind: 'bottle_large', drinkId: 'water' }
-            ];
+  const builtinPresets = getModalBuiltinPresets(drink.id);
 
   const renderPresetsStrip = () => {
     const saved = (state.customPresets || []).map((p) => ({
       ...p,
       isSaved: true,
-      kind:
-        p.drinkId === 'coffee'
-          ? 'cappuccino'
-          : p.ml <= 160
-            ? 'half_glass'
-            : p.ml <= 260
-              ? 'glass'
-              : p.ml <= 550
-                ? 'bottle_small'
-                : 'bottle_large'
+      kind: inferContainerKind(p.ml, p.drinkId)
     }));
     const all = [...saved, ...builtinPresets];
     return all

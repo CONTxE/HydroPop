@@ -3,13 +3,14 @@
  * Mantiene piena retrocompatibilità con `hydropop_data_v3` e i backup JSON v3.
  */
 
+import { normalizeDrinkId } from './drinks.js';
+
 export const STORAGE_KEY = 'hydropop_data_v3';
 export const URINE_SNOOZE_KEY = 'hydropop_urine_snooze_until';
 export const LAST_REMINDER_KEY = 'hydropop_last_reminder_at';
 export const ALL_STORAGE_KEYS = [STORAGE_KEY, URINE_SNOOZE_KEY, LAST_REMINDER_KEY];
 
 export const VALID_UNITS = new Set(['ml', 'oz']);
-export const VALID_DRINKS = new Set(['water', 'tea', 'coca_zero', 'coffee']);
 export const VALID_ACTIVITIES = new Set(['light', 'moderate', 'active']);
 export const VALID_INTERVALS = new Set([60, 90, 120]);
 export const VALID_THEMES = new Set(['system', 'light', 'dark']);
@@ -125,8 +126,7 @@ function sanitizeSip(rawSip, idx, clock = defaultClock) {
   if (!Number.isFinite(amountMl) || amountMl <= 0 || amountMl > 10000) return null;
   const effectiveMl =
     Number.isFinite(rawEffective) && rawEffective > 0 && rawEffective <= 10000 ? rawEffective : amountMl;
-  const normalizedDrink = rawSip.drinkId === 'infusion' ? 'tea' : rawSip.drinkId;
-  const drinkId = VALID_DRINKS.has(normalizedDrink) ? normalizedDrink : 'water';
+  const drinkId = normalizeDrinkId(rawSip.drinkId);
   const label =
     typeof rawSip.label === 'string' && rawSip.label.trim()
       ? rawSip.label.trim().slice(0, 40)
@@ -269,12 +269,9 @@ export function sanitizeLoadedData(raw, clock = defaultClock) {
 
   const rawSettings = isPlainObject(raw.settings) ? raw.settings : {};
   const intervalNum = Number(rawSettings.intervalMinutes);
-  const rawSelectedDrink = rawSettings.selectedDrink === 'infusion' ? 'tea' : rawSettings.selectedDrink;
   const settings = {
     unit: VALID_UNITS.has(rawSettings.unit) ? rawSettings.unit : defaults.settings.unit,
-    selectedDrink: VALID_DRINKS.has(rawSelectedDrink)
-      ? rawSelectedDrink
-      : defaults.settings.selectedDrink,
+    selectedDrink: normalizeDrinkId(rawSettings.selectedDrink, defaults.settings.selectedDrink),
     smartReminders:
       typeof rawSettings.smartReminders === 'boolean'
         ? rawSettings.smartReminders
@@ -315,12 +312,11 @@ export function sanitizeLoadedData(raw, clock = defaultClock) {
       const label = typeof p.label === 'string' ? p.label.trim().slice(0, 40) : '';
       const ml = Math.round(Number(p.ml));
       if (!label || !Number.isFinite(ml) || ml < 10 || ml > 5000) continue;
-      const dId = p.drinkId === 'infusion' ? 'tea' : p.drinkId;
       customPresets.push({
         id: typeof p.id === 'string' && p.id.trim() ? p.id.trim().slice(0, 40) : `cp-${i}`,
         label,
         ml,
-        drinkId: VALID_DRINKS.has(dId) ? dId : 'water'
+        drinkId: normalizeDrinkId(p.drinkId)
       });
     }
   }

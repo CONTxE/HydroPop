@@ -1,5 +1,5 @@
+import { DRINK_TYPES } from '../drinks.js';
 import {
-  DRINK_TYPES,
   formatVolume,
   getLevelMeta
 } from '../state.js';

@@ -1,7 +1,7 @@
+import { getDrinkMeta } from './drinks.js';
 import {
   createHydrationStore,
   formatVolume,
-  getDrinkMeta,
   getUrineCheckMeta
 } from './state.js';
 import { playBloop, playGoalCelebration, playLevelUp, playUndoTick } from './audio.js';

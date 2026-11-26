@@ -1,46 +1,19 @@
 import {
   DRINK_TYPES,
+  formatQuickSipLabel,
+  getDrinkMeta,
+  getQuickPresets
+} from '../drinks.js';
+import {
   URINE_CHECK_LEVELS,
   formatRelativeTime,
   formatVolume,
-  getDrinkMeta,
   getLevelMeta
 } from '../state.js';
 import { computeFillY, getFaceBand, getFaceMarkup, getFaceScale, getFaceYOffset, renderMascotSVG } from '../mascots.js';
 import { attachMascotInteractions } from '../physics.js';
 import { renderContainerSvg } from '../ui/drinkIcons.js';
 import { escapeHtml, formatTime, formatTodayDate } from '../utils/format.js';
-
-const STANDARD_PRESETS = [
-  { ml: 250, name: 'Bicchiere', kind: 'glass', cls: 'quick-btn--glass' },
-  { ml: 500, name: 'Bottiglietta', kind: 'bottle_small', cls: 'quick-btn--bottle' },
-  { ml: 750, name: 'Borraccia', kind: 'borraccia', cls: 'quick-btn--thermos' }
-];
-
-const COCA_ZERO_PRESETS = [
-  { ml: 330, name: 'Lattina', kind: 'can', cls: 'quick-btn--coca' },
-  { ml: 400, name: 'Coca zero media', kind: 'mc_medium', cls: 'quick-btn--coca-featured' },
-  { ml: 500, name: 'Coca zero grande', kind: 'mc_large', cls: 'quick-btn--coca' }
-];
-
-const TEA_PRESETS = [
-  { ml: 200, name: 'Tazza', kind: 'mug', cls: 'quick-btn--tea' },
-  { ml: 250, name: 'Bicchiere', kind: 'glass', cls: 'quick-btn--tea-featured' },
-  { ml: 500, name: 'Bottiglietta', kind: 'bottle_small', cls: 'quick-btn--tea' }
-];
-
-const COFFEE_PRESETS = [
-  { ml: 40, name: 'Espresso', kind: 'mug', cls: 'quick-btn--coffee' },
-  { ml: 150, name: 'Cappuccino', kind: 'cappuccino', cls: 'quick-btn--coffee-featured' },
-  { ml: 220, name: 'Caffè lungo', kind: 'mug', cls: 'quick-btn--coffee' }
-];
-
-function getQuickPresets(drinkId) {
-  if (drinkId === 'coca_zero') return COCA_ZERO_PRESETS;
-  if (drinkId === 'tea') return TEA_PRESETS;
-  if (drinkId === 'coffee') return COFFEE_PRESETS;
-  return STANDARD_PRESETS;
-}
 
 function renderQuickGridHtml(drinkId, unit) {
   return getQuickPresets(drinkId)
@@ -411,11 +384,7 @@ export function renderTodayView(mainEl, store, handlers) {
     mainEl.querySelectorAll('[data-add-ml]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const ml = Number(btn.dataset.addMl);
-        const drink = getDrinkMeta(state.settings.selectedDrink);
-        const label =
-          drink.id === 'water' || drink.id === 'coca_zero' || drink.id === 'coffee'
-            ? btn.dataset.addLabel
-            : `${drink.label} (${btn.dataset.addLabel})`;
+        const label = formatQuickSipLabel(store.getState().settings.selectedDrink, btn.dataset.addLabel);
 
         btn.classList.remove('is-tapped');
         void btn.offsetWidth;

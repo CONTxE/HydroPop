@@ -1,7 +1,5 @@
-import {
-  formatVolume,
-  getDrinkMeta
-} from '../state.js';
+import { getDrinkMeta } from '../drinks.js';
+import { formatVolume } from '../state.js';
 import { escapeHtml, formatTime } from '../utils/format.js';
 import { showToast } from '../ui/toast.js';
 
