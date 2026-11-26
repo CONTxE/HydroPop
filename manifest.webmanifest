@@ -47,14 +47,20 @@
       "short_name": "+250 ml",
       "description": "Registra subito un bicchiere d'acqua da 250 ml",
       "url": "./?quickAdd=250",
-      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [
+        { "src": "./icons/shortcut-250-96.png", "sizes": "96x96", "type": "image/png" },
+        { "src": "./icons/shortcut-250-192.png", "sizes": "192x192", "type": "image/png" }
+      ]
     },
     {
       "name": "+500 ml Acqua",
       "short_name": "+500 ml",
       "description": "Registra subito una bottiglietta d'acqua da 500 ml",
       "url": "./?quickAdd=500",
-      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [
+        { "src": "./icons/shortcut-500-96.png", "sizes": "96x96", "type": "image/png" },
+        { "src": "./icons/shortcut-500-192.png", "sizes": "192x192", "type": "image/png" }
+      ]
     }
   ]
 }
