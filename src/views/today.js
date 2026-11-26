@@ -15,7 +15,7 @@ import {
   saveData,
   shouldShowUrinePrompt
 } from '../state.js';
-import { computeFillY, getFaceBand, getFaceMarkup, getFaceYOffset, renderMascotSVG } from '../mascots.js';
+import { computeFillY, getFaceBand, getFaceMarkup, getFaceScale, getFaceYOffset, renderMascotSVG } from '../mascots.js';
 import { attachMascotInteractions } from '../physics.js';
 import { escapeHtml, formatTime, formatTodayDate } from '../utils/format.js';
 
@@ -462,7 +462,11 @@ export function updateTodayViewInPlace(mainEl, state, { addedEffectiveMl = 0, ju
   const nextBand = getFaceBand(m.percent);
   if (stageEl && faceHost && stageEl.dataset.faceBand !== nextBand) {
     stageEl.dataset.faceBand = nextBand;
-    faceHost.innerHTML = getFaceMarkup(m.percent, getFaceYOffset(state.selectedMascot));
+    faceHost.innerHTML = getFaceMarkup(
+      m.percent,
+      getFaceYOffset(state.selectedMascot),
+      getFaceScale(state.selectedMascot)
+    );
   }
 
   if (stageEl) {
