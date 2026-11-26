@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hydropop-v16';
+const CACHE_NAME = 'hydropop-v17';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const APP_SHELL_ASSETS = [
   './src/app.js',
   './src/utils/format.js',
   './src/ui/toast.js',
+  './src/ui/drinkIcons.js',
   './src/ui/modals.js',
   './src/views/today.js',
   './src/views/history.js',

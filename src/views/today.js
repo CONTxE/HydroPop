@@ -17,13 +17,42 @@ import {
 } from '../state.js';
 import { computeFillY, getFaceBand, getFaceMarkup, getFaceScale, getFaceYOffset, renderMascotSVG } from '../mascots.js';
 import { attachMascotInteractions } from '../physics.js';
+import { renderContainerSvg } from '../ui/drinkIcons.js';
 import { escapeHtml, formatTime, formatTodayDate } from '../utils/format.js';
 
-const QUICK_PRESETS = [
-  { ml: 250, name: 'Bicchiere', icon: 'water_full', cls: 'quick-btn--glass' },
-  { ml: 500, name: 'Bottiglia', icon: 'water_bottle', cls: 'quick-btn--bottle', filled: true },
-  { ml: 750, name: 'Borraccia', icon: 'local_drink', cls: 'quick-btn--thermos' }
+const STANDARD_PRESETS = [
+  { ml: 250, name: 'Bicchiere', kind: 'glass', cls: 'quick-btn--glass' },
+  { ml: 500, name: 'Bottiglietta', kind: 'bottle_small', cls: 'quick-btn--bottle' },
+  { ml: 750, name: 'Borraccia', kind: 'borraccia', cls: 'quick-btn--thermos' }
 ];
+
+const COCA_ZERO_PRESETS = [
+  { ml: 330, name: 'Lattina', kind: 'can', cls: 'quick-btn--coca' },
+  { ml: 400, name: 'Coca zero media', kind: 'mc_medium', cls: 'quick-btn--coca-featured' },
+  { ml: 500, name: 'Coca zero grande', kind: 'mc_large', cls: 'quick-btn--coca' }
+];
+
+function getQuickPresets(drinkId) {
+  return drinkId === 'coca_zero' ? COCA_ZERO_PRESETS : STANDARD_PRESETS;
+}
+
+function renderQuickGridHtml(drinkId, unit) {
+  return getQuickPresets(drinkId)
+    .map(
+      (p) => `
+      <button type="button" class="quick-btn ${p.cls}" data-add-ml="${p.ml}" data-add-label="${escapeHtml(p.name)}">
+        <span class="quick-btn__surface">
+          <span class="quick-btn__icon" aria-hidden="true">
+            ${renderContainerSvg(p.kind, drinkId, 'drink-svg')}
+          </span>
+          <span class="quick-btn__amount tabular-num">+${formatVolume(p.ml, unit, false)}</span>
+          <span class="quick-btn__name">${escapeHtml(p.name)}</span>
+        </span>
+      </button>
+    `
+    )
+    .join('');
+}
 
 function computeTodayMetrics(state) {
   const unit = state.settings.unit;
@@ -276,20 +305,8 @@ export function renderTodayView(mainEl, state, handlers) {
           }).join('')}
         </div>
 
-        <div class="quick-grid">
-          ${QUICK_PRESETS.map(
-            (p) => `
-            <button type="button" class="quick-btn ${p.cls}" data-add-ml="${p.ml}" data-add-label="${p.name}">
-              <span class="quick-btn__surface">
-                <span class="quick-btn__icon" aria-hidden="true">
-                  <span class="material-symbols-outlined ${p.filled ? 'icon-filled' : ''}">${p.icon}</span>
-                </span>
-                <span class="quick-btn__amount tabular-num">+${formatVolume(p.ml, m.unit, false)}</span>
-                <span class="quick-btn__name">${p.name}</span>
-              </span>
-            </button>
-          `
-          ).join('')}
+        <div class="quick-grid" id="today-quick-grid">
+          ${renderQuickGridHtml(m.selectedDrink.id, m.unit)}
         </div>
 
         <div class="secondary-actions">
@@ -349,6 +366,27 @@ export function renderTodayView(mainEl, state, handlers) {
     }
   });
 
+  const bindQuickButtons = () => {
+    mainEl.querySelectorAll('[data-add-ml]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ml = Number(btn.dataset.addMl);
+        const drink = getDrinkMeta(state.settings.selectedDrink);
+        const label =
+          drink.id === 'water' || drink.id === 'coca_zero'
+            ? btn.dataset.addLabel
+            : `${drink.label} (${btn.dataset.addLabel})`;
+
+        btn.classList.remove('is-tapped');
+        void btn.offsetWidth;
+        btn.classList.add('is-tapped');
+        clearTimeout(btn._tapTimer);
+        btn._tapTimer = setTimeout(() => btn.classList.remove('is-tapped'), 320);
+
+        handlers.onAddWater(ml, label);
+      });
+    });
+  };
+
   mainEl.querySelectorAll('[data-drink-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.settings.selectedDrink = btn.dataset.drinkId;
@@ -358,24 +396,15 @@ export function renderTodayView(mainEl, state, handlers) {
         chip.classList.toggle('is-active', isSelected);
         chip.setAttribute('aria-checked', String(isSelected));
       });
+      const quickGrid = mainEl.querySelector('#today-quick-grid');
+      if (quickGrid) {
+        quickGrid.innerHTML = renderQuickGridHtml(state.settings.selectedDrink, state.settings.unit);
+        bindQuickButtons();
+      }
     });
   });
 
-  mainEl.querySelectorAll('[data-add-ml]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const ml = Number(btn.dataset.addMl);
-      const drink = getDrinkMeta(state.settings.selectedDrink);
-      const label = drink.id === 'water' ? btn.dataset.addLabel : `${drink.label} (${btn.dataset.addLabel})`;
-
-      btn.classList.remove('is-tapped');
-      void btn.offsetWidth;
-      btn.classList.add('is-tapped');
-      clearTimeout(btn._tapTimer);
-      btn._tapTimer = setTimeout(() => btn.classList.remove('is-tapped'), 320);
-
-      handlers.onAddWater(ml, label);
-    });
-  });
+  bindQuickButtons();
 
   mainEl.querySelector('#btn-undo-sip')?.addEventListener('click', handlers.onUndoSip);
   mainEl.querySelector('#btn-custom-amount')?.addEventListener('click', handlers.onOpenCustomAmount);

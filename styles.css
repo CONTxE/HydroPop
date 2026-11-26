@@ -2865,6 +2865,85 @@ button {
   background: rgba(11, 85, 76, 0.08);
 }
 
+/* ==================== REALISTIC DRINK ICONS & CUSTOM PRESETS ==================== */
+.drink-svg {
+  width: 30px;
+  height: 30px;
+  display: block;
+}
+
+.quick-btn--coca .quick-btn__surface {
+  background: linear-gradient(155deg, rgba(248, 250, 252, 0.88), rgba(226, 232, 240, 0.72));
+  color: #1e2229;
+}
+
+.quick-btn--coca-featured .quick-btn__surface {
+  background: linear-gradient(155deg, rgba(254, 226, 226, 0.86), rgba(254, 202, 202, 0.66));
+  color: #7f1d1d;
+  box-shadow: 0 10px 24px rgba(185, 28, 28, 0.12), inset 0 1.5px 0 rgba(255, 255, 255, 0.9);
+}
+
+.custom-presets-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.custom-presets-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.custom-preset-btn {
+  padding: 10px 6px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.86), rgba(235, 249, 252, 0.7));
+  border: 1.5px solid rgba(11, 85, 76, 0.12);
+  box-shadow: 0 3px 10px rgba(10, 48, 60, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  transition: transform 0.13s var(--ease-out), border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.custom-preset-btn:active {
+  transform: scale(0.95);
+}
+
+.custom-preset-btn.is-active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2.5px rgba(42, 209, 188, 0.32), 0 6px 14px rgba(0, 105, 92, 0.12);
+}
+
+.custom-preset-btn__icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+}
+
+.custom-preset-svg {
+  width: 32px;
+  height: 32px;
+  display: block;
+}
+
+.custom-preset-btn__name {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.15;
+}
+
+.custom-preset-btn__vol {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
 /* ==================== REDUCED MOTION ==================== */
 @media (prefers-reduced-motion: reduce) {
   html {

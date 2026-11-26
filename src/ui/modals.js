@@ -14,6 +14,7 @@ import {
   syncLevelUnlocks
 } from '../state.js';
 import { getFaceMarkup, renderMascotSVG } from '../mascots.js';
+import { renderContainerSvg } from './drinkIcons.js';
 import { escapeHtml } from '../utils/format.js';
 import { showToast } from './toast.js';
 
@@ -184,6 +185,20 @@ export function openCustomAmountModal(state, { onAddWater }) {
   const stepVal = isOz ? '0.5' : '10';
   const unitLabel = isOz ? 'fl oz' : 'ml';
 
+  const presets =
+    drink.id === 'coca_zero'
+      ? [
+          { ml: 330, label: 'Lattina', kind: 'can' },
+          { ml: 400, label: 'Coca zero media', kind: 'mc_medium' },
+          { ml: 500, label: 'Coca zero grande', kind: 'mc_large' },
+          { ml: 1000, label: 'Bottiglia', kind: 'bottle_large' }
+        ]
+      : [
+          { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass' },
+          { ml: 250, label: 'Bicchiere', kind: 'glass' },
+          { ml: 1000, label: 'Bottiglia', kind: 'bottle_large' }
+        ];
+
   openModal(
     `
     <form class="modal-form" id="form-custom-amount" novalidate>
@@ -192,6 +207,27 @@ export function openCustomAmountModal(state, { onAddWater }) {
         <p class="modal-copy">
           Bevanda attiva: <strong>${escapeHtml(drink.label)}</strong> (${Math.round(drink.factor * 100)}% idratazione)
         </p>
+      </div>
+      <div class="custom-presets-group">
+        <span class="field-label">Scelte rapide</span>
+        <div class="custom-presets-grid">
+          ${presets
+            .map(
+              (p) => `
+            <button
+              type="button"
+              class="custom-preset-btn"
+              data-preset-ml="${p.ml}"
+              data-preset-label="${escapeHtml(p.label)}"
+            >
+              <span class="custom-preset-btn__icon">${renderContainerSvg(p.kind, drink.id, 'custom-preset-svg')}</span>
+              <span class="custom-preset-btn__name">${escapeHtml(p.label)}</span>
+              <span class="custom-preset-btn__vol tabular-num">${formatVolume(p.ml, unit)}</span>
+            </button>
+          `
+            )
+            .join('')}
+        </div>
       </div>
       <div class="field-group">
         <label class="field-label" for="custom-ml-input">Quantità (${unitLabel})</label>
@@ -241,6 +277,18 @@ export function openCustomAmountModal(state, { onAddWater }) {
 
       amountInput.addEventListener('input', clearError);
       sheet.querySelector('#modal-cancel')?.addEventListener('click', closeModal);
+
+      sheet.querySelectorAll('[data-preset-ml]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ml = Number(btn.dataset.presetMl);
+          amountInput.value = isOz ? String(Math.round((ml / 29.5735) * 10) / 10) : String(ml);
+          labelInput.value = btn.dataset.presetLabel || '';
+          sheet.querySelectorAll('[data-preset-ml]').forEach((el) => {
+            el.classList.toggle('is-active', el === btn);
+          });
+          clearError();
+        });
+      });
 
       form.addEventListener('submit', (e) => {
         e.preventDefault();
