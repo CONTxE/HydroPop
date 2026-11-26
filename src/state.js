@@ -13,7 +13,7 @@ export const DRINK_TYPES = [
   { id: 'water', label: 'Acqua', detail: 'Acqua naturale', factor: 1.0, icon: 'water_drop', tone: 'primary' },
   { id: 'tea', label: 'Tè', detail: 'Tè leggero', factor: 0.9, icon: 'emoji_food_beverage', tone: 'secondary' },
   { id: 'infusion', label: 'Tisane', detail: 'Infuso caldo', factor: 0.95, icon: 'spa', tone: 'tertiary' },
-  { id: 'electrolytes', label: 'Elettroliti', detail: 'Acqua + sali', factor: 1.0, icon: 'bolt', tone: 'neutral' }
+  { id: 'coca_zero', label: 'Coca Zero', detail: 'Bibita senza zuccheri', factor: 0.85, icon: 'local_drink', tone: 'neutral' }
 ];
 
 export const EVOLUTION_LEVELS = [

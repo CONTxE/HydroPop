@@ -10,14 +10,14 @@ import {
   getProgressionStats,
   saveData
 } from '../state.js';
-import { computeFillY, getFaceMarkup, getFaceYOffset, renderMascotSVG } from '../mascots.js';
+import { computeFillY, getFaceBand, getFaceMarkup, getFaceYOffset, renderMascotSVG } from '../mascots.js';
 import { attachMascotInteractions } from '../physics.js';
 import { escapeHtml, formatTodayDate } from '../utils/format.js';
 
 const QUICK_PRESETS = [
   { ml: 250, name: 'Bicchiere', icon: 'water_full', cls: 'quick-btn--glass' },
   { ml: 500, name: 'Bottiglia', icon: 'water_bottle', cls: 'quick-btn--bottle', filled: true },
-  { ml: 750, name: 'Termos', icon: 'local_drink', cls: 'quick-btn--thermos' }
+  { ml: 750, name: 'Borraccia', icon: 'local_drink', cls: 'quick-btn--thermos' }
 ];
 
 function computeTodayMetrics(state) {
@@ -65,12 +65,6 @@ function computeTodayMetrics(state) {
     levelProgressText,
     messageHtml
   };
-}
-
-function getFaceBand(percent) {
-  if (percent >= 100) return 'celebrate';
-  if (percent >= 35) return 'happy';
-  return 'thirsty';
 }
 
 export function renderTodayView(mainEl, state, handlers) {

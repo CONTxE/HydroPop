@@ -15,7 +15,7 @@
 
 const STORAGE_KEY = 'hydropop_data_v3';
 const VALID_UNITS = new Set(['ml', 'oz']);
-const VALID_DRINKS = new Set(['water', 'tea', 'infusion', 'electrolytes']);
+const VALID_DRINKS = new Set(['water', 'tea', 'infusion', 'coca_zero']);
 const VALID_ACTIVITIES = new Set(['light', 'moderate', 'active']);
 const VALID_INTERVALS = new Set([60, 90, 120]);
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
