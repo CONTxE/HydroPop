@@ -6,14 +6,11 @@ import {
 import {
   EVOLUTION_LEVELS,
   URINE_CHECK_LEVELS,
-  formatVolume,
-  getLevelMeta,
   getUrineCheckMeta
 } from '../state.js';
 import { getFaceMarkup, renderMascotSVG } from '../mascots.js';
 import { renderContainerSvg } from './drinkIcons.js';
-import { escapeHtml } from '../utils/format.js';
-import { showToast } from './toast.js';
+import { escapeHtml, formatVolume } from '../utils/format.js';
 
 let lastFocusedEl = null;
 let initialized = false;
@@ -107,10 +104,10 @@ export function closeModal() {
   lastFocusedEl = null;
 }
 
-export function renderEvolutionCardsHtml(state, prog) {
+export function renderEvolutionCardsHtml({ selectedMascot }, prog) {
   return EVOLUTION_LEVELS.map((lvl) => {
     const unlocked = lvl.level <= prog.unlockedLevel;
-    const selected = state.selectedMascot === lvl.level;
+    const selected = selectedMascot === lvl.level;
     const statusLabel = unlocked
       ? selected
         ? 'Attiva nella Home'
@@ -143,6 +140,14 @@ export function renderEvolutionCardsHtml(state, prog) {
   }).join('');
 }
 
+export function bindEvolutionCards(container, { onSelectMascot }) {
+  container?.querySelectorAll('[data-mascot-level]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      onSelectMascot(Number(btn.dataset.mascotLevel));
+    });
+  });
+}
+
 export function openLevelUnlockModal(levelMeta) {
   openModal(
     `
@@ -172,10 +177,11 @@ export function openLevelUnlockModal(levelMeta) {
   );
 }
 
-export function openCustomAmountModal(store, { onAddWater }) {
-  const state = store.getState();
-  const unit = state.settings.unit;
-  const drink = getDrinkMeta(state.settings.selectedDrink);
+export function openCustomAmountModal(
+  { unit, selectedDrink, getCustomPresets },
+  { onAddWater, onSaveCustomPreset, onDeleteCustomPreset }
+) {
+  const drink = getDrinkMeta(selectedDrink);
   const isOz = unit === 'oz';
   const minVal = isOz ? 0.5 : 10;
   const maxVal = isOz ? 170 : 5000;
@@ -186,7 +192,7 @@ export function openCustomAmountModal(store, { onAddWater }) {
   const builtinPresets = getModalBuiltinPresets(drink.id);
 
   const renderPresetsStrip = () => {
-    const saved = (state.customPresets || []).map((p) => ({
+    const saved = (getCustomPresets() || []).map((p) => ({
       ...p,
       isSaved: true,
       kind: inferContainerKind(p.ml, p.drinkId)
@@ -301,7 +307,7 @@ export function openCustomAmountModal(store, { onAddWater }) {
         sheet.querySelectorAll('[data-del-preset]').forEach((delBtn) => {
           delBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            store.removeCustomPreset(delBtn.dataset.delPreset);
+            onDeleteCustomPreset(delBtn.dataset.delPreset);
             if (presetsStrip) {
               presetsStrip.innerHTML = renderPresetsStrip();
               bindPresetsStrip();
@@ -337,7 +343,7 @@ export function openCustomAmountModal(store, { onAddWater }) {
         const rawLabel = labelInput.value.trim().slice(0, 40);
         const effectiveDrinkId = selectedPresetDrinkId || drink.id;
         if (rawLabel && !selectedBuiltin) {
-          store.saveCustomPreset({ label: rawLabel, ml: clampedMl, drinkId: effectiveDrinkId });
+          onSaveCustomPreset({ label: rawLabel, ml: clampedMl, drinkId: effectiveDrinkId });
         }
         const label = rawLabel || `${getDrinkMeta(effectiveDrinkId).label} personalizzata`;
         closeModal();
@@ -348,9 +354,7 @@ export function openCustomAmountModal(store, { onAddWater }) {
   );
 }
 
-export function openEvolutionModal(store, { onSelectMascot }) {
-  const state = store.getState();
-  const prog = store.getProgressionStats();
+export function openEvolutionModal({ selectedMascot, prog }, { onSelectMascot }) {
   openModal(
     `
     <div class="modal-header modal-header--row">
@@ -361,7 +365,7 @@ export function openEvolutionModal(store, { onSelectMascot }) {
       Completa il tuo obiettivo giornaliero per sbloccare tutte e 6 le mascotte. Tocca una forma sbloccata per usarla nella schermata Oggi.
     </p>
     <div class="mascot-grid mascot-grid--modal">
-      ${renderEvolutionCardsHtml(state, prog)}
+      ${renderEvolutionCardsHtml({ selectedMascot }, prog)}
     </div>
     <div class="modal-actions">
       <button type="button" class="btn-primary btn-full" id="modal-close-evo" data-autofocus>Chiudi</button>
@@ -369,25 +373,19 @@ export function openEvolutionModal(store, { onSelectMascot }) {
     `,
     (sheet) => {
       sheet.querySelector('#modal-close-evo')?.addEventListener('click', closeModal);
-      sheet.querySelectorAll('[data-mascot-level]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const lvlNum = Number(btn.dataset.mascotLevel);
-          const { ok, levelMeta } = store.selectMascot(lvlNum);
-          if (!ok) {
-            showToast(`Bloccata: completa ${levelMeta.hint.toLowerCase()}.`);
-            return;
+      bindEvolutionCards(sheet, {
+        onSelectMascot: (lvlNum) => {
+          if (onSelectMascot(lvlNum)) {
+            closeModal();
           }
-          closeModal();
-          onSelectMascot(levelMeta);
-        });
+        }
       });
     },
     { labelledBy: 'modal-title-evo' }
   );
 }
 
-export function openProfileModal(store, { onUpdated }) {
-  const state = store.getState();
+export function openProfileModal({ name }, { onSaveProfile }) {
   openModal(
     `
     <form class="modal-form" id="form-profile" novalidate>
@@ -399,7 +397,7 @@ export function openProfileModal(store, { onUpdated }) {
           class="field-input"
           type="text"
           maxlength="24"
-          value="${escapeHtml(state.profile.name)}"
+          value="${escapeHtml(name)}"
           aria-describedby="profile-name-error"
           data-autofocus
           required
@@ -425,26 +423,23 @@ export function openProfileModal(store, { onUpdated }) {
       sheet.querySelector('#modal-cancel')?.addEventListener('click', closeModal);
       form.addEventListener('submit', (e) => {
         e.preventDefault();
-        const name = input.value.trim().slice(0, 24);
-        if (!name) {
+        const nextName = input.value.trim().slice(0, 24);
+        if (!nextName) {
           errorEl.textContent = 'Inserisci un nome di almeno 1 carattere.';
           errorEl.hidden = false;
           input.setAttribute('aria-invalid', 'true');
           input.focus();
           return;
         }
-        store.updateProfile({ name });
         closeModal();
-        onUpdated();
-        showToast(`Profilo aggiornato: ${name}`);
+        onSaveProfile({ name: nextName });
       });
     },
     { labelledBy: 'modal-title-profile' }
   );
 }
 
-export function openLifestyleModal(store, { onUpdated }) {
-  const state = store.getState();
+export function openLifestyleModal({ weightKg, activity }, { onSaveLifestyle }) {
   openModal(
     `
     <form class="modal-form" id="form-lifestyle" novalidate>
@@ -463,7 +458,7 @@ export function openLifestyleModal(store, { onUpdated }) {
           inputmode="numeric"
           min="35"
           max="160"
-          value="${state.profile.weightKg}"
+          value="${weightKg}"
           aria-describedby="calc-weight-error"
           data-autofocus
           required
@@ -473,9 +468,9 @@ export function openLifestyleModal(store, { onUpdated }) {
       <div class="field-group">
         <label class="field-label" for="calc-activity">Livello di attività</label>
         <select id="calc-activity" class="field-input">
-          <option value="light" ${state.profile.activity === 'light' ? 'selected' : ''}>Leggera (ufficio o camminate)</option>
-          <option value="moderate" ${state.profile.activity === 'moderate' ? 'selected' : ''}>Moderata (sport 2-3 volte a settimana)</option>
-          <option value="active" ${state.profile.activity === 'active' ? 'selected' : ''}>Intensa (allenamento quotidiano)</option>
+          <option value="light" ${activity === 'light' ? 'selected' : ''}>Leggera (ufficio o camminate)</option>
+          <option value="moderate" ${activity === 'moderate' ? 'selected' : ''}>Moderata (sport 2-3 volte a settimana)</option>
+          <option value="active" ${activity === 'active' ? 'selected' : ''}>Intensa (allenamento quotidiano)</option>
         </select>
       </div>
       <div class="modal-actions">
@@ -507,12 +502,10 @@ export function openLifestyleModal(store, { onUpdated }) {
           return;
         }
 
-        const weight = Math.round(rawWeight);
-        const activity = activitySelect.value;
-        const { dailyGoal } = store.applySmartLifestyleGoal({ weightKg: weight, activity });
+        const nextWeight = Math.round(rawWeight);
+        const nextActivity = activitySelect.value;
         closeModal();
-        onUpdated();
-        showToast(`Nuovo obiettivo: ${formatVolume(dailyGoal, store.getState().settings.unit)}`);
+        onSaveLifestyle({ weightKg: nextWeight, activity: nextActivity });
       });
     },
     { labelledBy: 'modal-title-lifestyle' }
@@ -573,10 +566,9 @@ function bindSheetSwipeToClose(sheet, handle) {
   handle.addEventListener('pointercancel', endDrag);
 }
 
-export function openUrineCheckModal(store, { onConfirm }) {
-  const existingCheck = store.getDayUrineCheck();
+export function openUrineCheckModal({ existingCheck, hasSupplements: initialSupplements }, { onConfirm }) {
   let selectedId = existingCheck ? existingCheck.level : 'light_yellow';
-  let hasSupplements = store.getTodayHasSupplements();
+  let hasSupplements = Boolean(initialSupplements);
 
   const renderFeedback = (lvl) => {
     const isAction = lvl.actionMl > 0;
@@ -689,7 +681,7 @@ export function openUrineCheckModal(store, { onConfirm }) {
   );
 }
 
-export function openResetConfirmModal(store, { onReset }) {
+export function openResetConfirmModal({ onConfirmReset }) {
   openModal(
     `
     <div class="modal-header">
@@ -707,10 +699,8 @@ export function openResetConfirmModal(store, { onReset }) {
     (sheet) => {
       sheet.querySelector('#m-cancel-reset')?.addEventListener('click', closeModal);
       sheet.querySelector('#m-confirm-reset')?.addEventListener('click', () => {
-        const fresh = store.reset();
         closeModal();
-        onReset(fresh);
-        showToast('Dati azzerati. Pronto per ripartire.');
+        onConfirmReset();
       });
     },
     { labelledBy: 'modal-title-reset' }

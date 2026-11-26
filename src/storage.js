@@ -4,6 +4,7 @@
  */
 
 import { normalizeDrinkId } from './drinks.js';
+import { dateKey } from './utils/format.js';
 
 export const STORAGE_KEY = 'hydropop_data_v3';
 export const URINE_SNOOZE_KEY = 'hydropop_urine_snooze_until';
@@ -110,13 +111,6 @@ function isValidDateKey(key) {
 
 export function sumEffectiveMl(sips) {
   return (sips || []).reduce((sum, item) => sum + (item.effectiveMl ?? item.amountMl), 0);
-}
-
-export function dateKey(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
 }
 
 function sanitizeSip(rawSip, idx, clock = defaultClock) {

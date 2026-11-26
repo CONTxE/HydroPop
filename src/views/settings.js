@@ -1,12 +1,8 @@
 import { DRINK_TYPES } from '../drinks.js';
-import {
-  formatVolume,
-  getLevelMeta
-} from '../state.js';
 import { playBloop } from '../audio.js';
-import { escapeHtml, formatTime } from '../utils/format.js';
+import { escapeHtml, formatTime, formatVolume } from '../utils/format.js';
 import { showToast } from '../ui/toast.js';
-import { renderEvolutionCardsHtml } from '../ui/modals.js';
+import { bindEvolutionCards, renderEvolutionCardsHtml } from '../ui/modals.js';
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB guard against malformed oversized files
 const GOAL_MIN = 1000;
@@ -411,17 +407,8 @@ export function renderSettingsView(mainEl, store, handlers) {
     );
   });
 
-  mainEl.querySelectorAll('[data-mascot-level]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const lvlNum = Number(btn.dataset.mascotLevel);
-      const { ok, levelMeta } = store.selectMascot(lvlNum);
-      if (!ok) {
-        showToast(`Bloccata: completa ${levelMeta.hint.toLowerCase()}.`);
-        return;
-      }
-      handlers.onRefresh();
-      showToast(`Mascotte "${levelMeta.name}" selezionata`);
-    });
+  bindEvolutionCards(mainEl, {
+    onSelectMascot: handlers.onSelectMascot
   });
 
   mainEl.querySelectorAll('[data-theme-opt]').forEach((btn) => {

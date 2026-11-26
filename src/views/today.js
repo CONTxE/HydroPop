@@ -6,14 +6,12 @@ import {
 } from '../drinks.js';
 import {
   URINE_CHECK_LEVELS,
-  formatRelativeTime,
-  formatVolume,
   getLevelMeta
 } from '../state.js';
 import { computeFillY, getFaceBand, getFaceMarkup, getFaceScale, getFaceYOffset, renderMascotSVG } from '../mascots.js';
 import { attachMascotInteractions } from '../physics.js';
 import { renderContainerSvg } from '../ui/drinkIcons.js';
-import { escapeHtml, formatTime, formatTodayDate } from '../utils/format.js';
+import { escapeHtml, formatRelativeTime, formatTime, formatTodayDate, formatVolume } from '../utils/format.js';
 
 function renderQuickGridHtml(drinkId, unit) {
   return getQuickPresets(drinkId)
@@ -423,7 +421,7 @@ export function renderTodayView(mainEl, store, handlers) {
  * Aggiorna i valori e il livello del liquido in-place nella vista Oggi
  * evitando il reset della transizione SVG e delle onde continue.
  */
-export function updateTodayViewInPlace(mainEl, store, { addedEffectiveMl = 0, justReachedGoal = false } = {}) {
+function updateTodayViewInPlace(mainEl, store, { addedEffectiveMl = 0, justReachedGoal = false } = {}) {
   const view = mainEl.querySelector('[data-view="oggi"]');
   if (!view) return false;
 
@@ -571,10 +569,90 @@ export function updateTodayViewInPlace(mainEl, store, { addedEffectiveMl = 0, ju
   return true;
 }
 
+function triggerMascotPop(mainEl) {
+  const stage = mainEl?.querySelector('#mascot-stage');
+  if (!stage) return;
+  stage.classList.remove('pop');
+  void stage.offsetWidth;
+  stage.classList.add('pop');
+  clearTimeout(stage._popTimer);
+  stage._popTimer = setTimeout(() => stage.classList.remove('pop'), 260);
+}
+
+function isUrinePromptActive(store, handlers) {
+  return store.shouldShowUrinePrompt() && !handlers.pendingQuickRehydrate;
+}
+
+/**
+ * Unico punto di ingresso per sincronizzare la vista Oggi dopo un'azione:
+ * decide internamente tra patch in-place e full render, e gestisce `.pop` su `#mascot-stage`.
+ */
+export function syncTodayView(
+  mainEl,
+  store,
+  handlers,
+  { forceFullRender = false, addedEffectiveMl = 0, justReachedGoal = false, animatePop = false } = {}
+) {
+  const view = mainEl?.querySelector('[data-view="oggi"]');
+  if (!view) {
+    renderTodayView(mainEl, store, handlers);
+    if (animatePop) triggerMascotPop(mainEl);
+    return true;
+  }
+
+  const hadSuggestion = Boolean(view.querySelector('#adaptive-goal-card'));
+  const hasSuggestionNow = Boolean(store.getAdaptiveGoalSuggestion());
+  const hadPrompt = Boolean(view.querySelector('#urine-prompt-banner'));
+  const hasPromptNow = isUrinePromptActive(store, handlers);
+  const hadFollowup = Boolean(view.querySelector('#urine-followup-banner'));
+  const hasFollowupNow = Boolean(handlers.pendingQuickRehydrate);
+
+  const canPatch =
+    !forceFullRender &&
+    hadSuggestion === hasSuggestionNow &&
+    hadPrompt === hasPromptNow &&
+    hadFollowup === hasFollowupNow;
+
+  const updated =
+    canPatch &&
+    updateTodayViewInPlace(mainEl, store, {
+      addedEffectiveMl,
+      justReachedGoal
+    });
+
+  if (!updated) {
+    renderTodayView(mainEl, store, handlers);
+  }
+
+  if (animatePop) {
+    triggerMascotPop(mainEl);
+  }
+
+  return true;
+}
+
+export function dismissUrinePromptBanner(mainEl, onDone) {
+  const banner = mainEl?.querySelector('#urine-prompt-banner');
+  if (banner) {
+    banner.classList.add('is-closing');
+    setTimeout(onDone, 180);
+  } else {
+    onDone();
+  }
+}
+
 export function refreshTodayLastSip(mainEl, store) {
   const lastSipEl = mainEl?.querySelector('#today-last-sip');
   if (!lastSipEl) return;
   const todayLogs = store.getDayLogs();
   const lastLog = todayLogs[todayLogs.length - 1] || null;
   lastSipEl.textContent = formatRelativeTime(lastLog?.timestamp, store.now());
+}
+
+export function refreshTodayOnForeground(mainEl, store, handlers) {
+  refreshTodayLastSip(mainEl, store);
+  const hasBanner = Boolean(mainEl?.querySelector('#urine-prompt-banner'));
+  if (isUrinePromptActive(store, handlers) && !hasBanner) {
+    renderTodayView(mainEl, store, handlers);
+  }
 }

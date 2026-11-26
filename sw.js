@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hydropop-v23';
+const CACHE_NAME = 'hydropop-v24';
 const FONT_CACHE_NAME = 'hydropop-fonts-v1';
 const APP_SHELL_ASSETS = [
   './',
@@ -29,7 +29,9 @@ self.addEventListener('install', (event) => {
     caches
       .open(CACHE_NAME)
       .then((cache) => cache.addAll(APP_SHELL_ASSETS))
-      .catch(() => {})
+      .catch((err) => {
+        console.error('[HydroPop SW] Precache APP_SHELL_ASSETS fallito:', err);
+      })
   );
   self.skipWaiting();
 });

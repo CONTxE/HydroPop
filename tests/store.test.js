@@ -18,7 +18,39 @@ import {
   createFixedClock,
   createMemoryStorageAdapter
 } from '../src/storage.js';
-import { createHydrationStore, formatRelativeTime } from '../src/state.js';
+import {
+  dateKey,
+  escapeHtml,
+  formatRelativeTime,
+  formatTime,
+  formatTodayDate,
+  formatVolume
+} from '../src/utils/format.js';
+import { createHydrationStore } from '../src/state.js';
+
+describe('HydroPop Format Utils (src/utils/format.js)', () => {
+  it('formatta date, volumi (ml e fl oz), tempo relativo deterministico e HTML escaping', () => {
+    assert.equal(escapeHtml(`<script>"&'</script>`), '&lt;script&gt;&quot;&amp;&#39;&lt;/script&gt;');
+
+    const dt = new Date(2026, 0, 5, 9, 7, 0);
+    assert.equal(dateKey(dt), '2026-01-05');
+    assert.match(formatTodayDate(dt), /^[A-ZÀ-Ú]/);
+    assert.equal(formatTime(dt.getTime()), '09:07');
+    assert.equal(formatTime(NaN), '--:--');
+
+    assert.equal(formatVolume(250, 'ml'), '250 ml');
+    assert.equal(formatVolume(250, 'ml', false), '250');
+    assert.match(formatVolume(296, 'oz'), /10\s*fl oz$/);
+    assert.equal(formatVolume(296, 'oz', false), '10');
+
+    const now = dt.getTime();
+    assert.equal(formatRelativeTime(null, now), 'Nessuno');
+    assert.equal(formatRelativeTime(now - 20_000, now), 'Ora');
+    assert.equal(formatRelativeTime(now - 15 * 60_000, now), '15 min fa');
+    assert.equal(formatRelativeTime(now - 120 * 60_000, now), '2h fa');
+    assert.equal(formatRelativeTime(now - 125 * 60_000, now), '2h 5m fa');
+  });
+});
 
 describe('HydroPop Drinks Catalog (src/drinks.js)', () => {
   it('espone catalogo canonico coerente con validazione e normalizzazione alias legacy', () => {

@@ -1,4 +1,5 @@
 import { getDrinkMeta } from './drinks.js';
+import { dateKey } from './utils/format.js';
 import {
   LAST_REMINDER_KEY,
   TIME_RE,
@@ -9,7 +10,6 @@ import {
   VALID_UNITS,
   createBrowserStorageAdapter,
   createSystemClock,
-  dateKey,
   exportBackupJson as serializeBackupJson,
   loadData,
   parseBackupJson,
@@ -17,8 +17,6 @@ import {
   saveData,
   sumEffectiveMl
 } from './storage.js';
-
-export { dateKey };
 
 export const GOAL_LIMITS = Object.freeze({
   MIN_BASE: 500,
@@ -158,26 +156,6 @@ export function calculateSmartGoal(weightKg, activity) {
   const bonus = activity === 'active' ? 450 : activity === 'moderate' ? 200 : 0;
   const rounded = Math.round((base + bonus) / 50) * 50;
   return Math.min(GOAL_LIMITS.MAX_SMART, Math.max(GOAL_LIMITS.MIN_SMART, rounded));
-}
-
-export function formatVolume(ml, unit = 'ml', includeUnit = true) {
-  if (unit === 'oz') {
-    const oz = Math.round((ml / 29.5735) * 10) / 10;
-    const text = oz.toLocaleString('it-IT', { maximumFractionDigits: 1 });
-    return includeUnit ? `${text} fl oz` : text;
-  }
-  const text = Math.round(ml).toLocaleString('it-IT');
-  return includeUnit ? `${text} ml` : text;
-}
-
-export function formatRelativeTime(timestamp, nowMs = Date.now()) {
-  if (!timestamp) return 'Nessuno';
-  const diffMin = Math.max(0, Math.floor((nowMs - timestamp) / 60000));
-  if (diffMin < 1) return 'Ora';
-  if (diffMin < 60) return `${diffMin} min fa`;
-  const h = Math.floor(diffMin / 60);
-  const m = diffMin % 60;
-  return m > 0 ? `${h}h ${m}m fa` : `${h}h fa`;
 }
 
 function parseTimeMinutes(hhmm, fallbackMin) {
