@@ -32,8 +32,16 @@ const COCA_ZERO_PRESETS = [
   { ml: 500, name: 'Coca zero grande', kind: 'mc_large', cls: 'quick-btn--coca' }
 ];
 
+const TEA_PRESETS = [
+  { ml: 200, name: 'Tazza', kind: 'mug', cls: 'quick-btn--tea' },
+  { ml: 250, name: 'Bicchiere', kind: 'glass', cls: 'quick-btn--tea-featured' },
+  { ml: 500, name: 'Bottiglietta', kind: 'bottle_small', cls: 'quick-btn--tea' }
+];
+
 function getQuickPresets(drinkId) {
-  return drinkId === 'coca_zero' ? COCA_ZERO_PRESETS : STANDARD_PRESETS;
+  if (drinkId === 'coca_zero') return COCA_ZERO_PRESETS;
+  if (drinkId === 'tea') return TEA_PRESETS;
+  return STANDARD_PRESETS;
 }
 
 function renderQuickGridHtml(drinkId, unit) {

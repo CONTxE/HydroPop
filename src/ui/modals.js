@@ -9,7 +9,9 @@ import {
   getProgressionStats,
   getTodayHasSupplements,
   getUrineCheckMeta,
+  removeCustomPreset,
   resetData,
+  saveCustomPreset,
   saveData,
   syncLevelUnlocks
 } from '../state.js';
@@ -185,19 +187,70 @@ export function openCustomAmountModal(state, { onAddWater }) {
   const stepVal = isOz ? '0.5' : '10';
   const unitLabel = isOz ? 'fl oz' : 'ml';
 
-  const presets =
+  const builtinPresets =
     drink.id === 'coca_zero'
       ? [
-          { ml: 330, label: 'Lattina', kind: 'can' },
-          { ml: 400, label: 'Coca zero media', kind: 'mc_medium' },
-          { ml: 500, label: 'Coca zero grande', kind: 'mc_large' },
-          { ml: 1000, label: 'Bottiglia', kind: 'bottle_large' }
+          { ml: 330, label: 'Lattina', kind: 'can', drinkId: 'coca_zero' },
+          { ml: 400, label: 'Coca zero media', kind: 'mc_medium', drinkId: 'coca_zero' },
+          { ml: 500, label: 'Coca zero grande', kind: 'mc_large', drinkId: 'coca_zero' },
+          { ml: 135, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'tea' },
+          { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass', drinkId: 'water' },
+          { ml: 250, label: 'Bicchiere', kind: 'glass', drinkId: 'water' },
+          { ml: 1000, label: 'Bottiglia', kind: 'bottle_large', drinkId: 'water' },
+          { ml: 1500, label: 'Caraffa', kind: 'bottle_large', drinkId: 'water' }
         ]
-      : [
-          { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass' },
-          { ml: 250, label: 'Bicchiere', kind: 'glass' },
-          { ml: 1000, label: 'Bottiglia', kind: 'bottle_large' }
-        ];
+      : drink.id === 'tea'
+        ? [
+            { ml: 200, label: 'Tazza', kind: 'mug', drinkId: 'tea' },
+            { ml: 250, label: 'Bicchiere', kind: 'glass', drinkId: 'tea' },
+            { ml: 135, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'tea' },
+            { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass', drinkId: 'tea' },
+            { ml: 500, label: 'Bottiglietta', kind: 'bottle_small', drinkId: 'tea' },
+            { ml: 1000, label: 'Bottiglia', kind: 'bottle_large', drinkId: 'water' },
+            { ml: 1500, label: 'Caraffa', kind: 'bottle_large', drinkId: 'water' }
+          ]
+        : [
+            { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass', drinkId: 'water' },
+            { ml: 135, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'tea' },
+            { ml: 200, label: 'Tazza', kind: 'mug', drinkId: 'tea' },
+            { ml: 250, label: 'Bicchiere', kind: 'glass', drinkId: 'water' },
+            { ml: 500, label: 'Bottiglietta', kind: 'bottle_small', drinkId: 'water' },
+            { ml: 750, label: 'Borraccia', kind: 'borraccia', drinkId: 'water' },
+            { ml: 1000, label: 'Bottiglia', kind: 'bottle_large', drinkId: 'water' },
+            { ml: 1500, label: 'Caraffa', kind: 'bottle_large', drinkId: 'water' }
+          ];
+
+  const renderPresetsStrip = () => {
+    const saved = (state.customPresets || []).map((p) => ({
+      ...p,
+      isSaved: true,
+      kind: p.ml <= 160 ? 'half_glass' : p.ml <= 260 ? 'glass' : p.ml <= 550 ? 'bottle_small' : 'bottle_large'
+    }));
+    const all = [...saved, ...builtinPresets];
+    return all
+      .map(
+        (p) => `
+        <div class="custom-preset-item">
+          <button
+            type="button"
+            class="custom-preset-btn"
+            data-preset-ml="${p.ml}"
+            data-preset-label="${escapeHtml(p.label)}"
+          >
+            <span class="custom-preset-btn__icon">${renderContainerSvg(p.kind, p.drinkId || drink.id, 'custom-preset-svg')}</span>
+            <span class="custom-preset-btn__name">${escapeHtml(p.label)}</span>
+            <span class="custom-preset-btn__vol tabular-num">${formatVolume(p.ml, unit)}</span>
+          </button>
+          ${
+            p.isSaved
+              ? `<button type="button" class="custom-preset-del" data-del-preset="${escapeHtml(p.id)}" aria-label="Rimuovi ${escapeHtml(p.label)}">×</button>`
+              : ''
+          }
+        </div>
+      `
+      )
+      .join('');
+  };
 
   openModal(
     `
@@ -210,23 +263,8 @@ export function openCustomAmountModal(state, { onAddWater }) {
       </div>
       <div class="custom-presets-group">
         <span class="field-label">Scelte rapide</span>
-        <div class="custom-presets-grid">
-          ${presets
-            .map(
-              (p) => `
-            <button
-              type="button"
-              class="custom-preset-btn"
-              data-preset-ml="${p.ml}"
-              data-preset-label="${escapeHtml(p.label)}"
-            >
-              <span class="custom-preset-btn__icon">${renderContainerSvg(p.kind, drink.id, 'custom-preset-svg')}</span>
-              <span class="custom-preset-btn__name">${escapeHtml(p.label)}</span>
-              <span class="custom-preset-btn__vol tabular-num">${formatVolume(p.ml, unit)}</span>
-            </button>
-          `
-            )
-            .join('')}
+        <div class="custom-presets-grid" id="custom-presets-strip">
+          ${renderPresetsStrip()}
         </div>
       </div>
       <div class="field-group">
@@ -275,20 +313,44 @@ export function openCustomAmountModal(state, { onAddWater }) {
         amountInput.removeAttribute('aria-invalid');
       };
 
-      amountInput.addEventListener('input', clearError);
-      sheet.querySelector('#modal-cancel')?.addEventListener('click', closeModal);
+      const presetsStrip = sheet.querySelector('#custom-presets-strip');
+      let selectedBuiltin = false;
 
-      sheet.querySelectorAll('[data-preset-ml]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const ml = Number(btn.dataset.presetMl);
-          amountInput.value = isOz ? String(Math.round((ml / 29.5735) * 10) / 10) : String(ml);
-          labelInput.value = btn.dataset.presetLabel || '';
-          sheet.querySelectorAll('[data-preset-ml]').forEach((el) => {
-            el.classList.toggle('is-active', el === btn);
+      const bindPresetsStrip = () => {
+        sheet.querySelectorAll('[data-preset-ml]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const ml = Number(btn.dataset.presetMl);
+            amountInput.value = isOz ? String(Math.round((ml / 29.5735) * 10) / 10) : String(ml);
+            labelInput.value = btn.dataset.presetLabel || '';
+            selectedBuiltin = !btn.parentElement?.querySelector('[data-del-preset]');
+            sheet.querySelectorAll('[data-preset-ml]').forEach((el) => {
+              el.classList.toggle('is-active', el === btn);
+            });
+            clearError();
           });
-          clearError();
         });
+
+        sheet.querySelectorAll('[data-del-preset]').forEach((delBtn) => {
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            removeCustomPreset(state, delBtn.dataset.delPreset);
+            if (presetsStrip) {
+              presetsStrip.innerHTML = renderPresetsStrip();
+              bindPresetsStrip();
+            }
+          });
+        });
+      };
+
+      amountInput.addEventListener('input', () => {
+        selectedBuiltin = false;
+        clearError();
       });
+      labelInput.addEventListener('input', () => {
+        selectedBuiltin = false;
+      });
+      sheet.querySelector('#modal-cancel')?.addEventListener('click', closeModal);
+      bindPresetsStrip();
 
       form.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -303,7 +365,11 @@ export function openCustomAmountModal(state, { onAddWater }) {
 
         const ml = isOz ? Math.round(rawVal * 29.5735) : Math.round(rawVal);
         const clampedMl = Math.min(5000, Math.max(10, ml));
-        const label = labelInput.value.trim().slice(0, 40) || `${drink.label} personalizzata`;
+        const rawLabel = labelInput.value.trim().slice(0, 40);
+        if (rawLabel && !selectedBuiltin) {
+          saveCustomPreset(state, { label: rawLabel, ml: clampedMl, drinkId: drink.id });
+        }
+        const label = rawLabel || `${drink.label} personalizzata`;
         closeModal();
         onAddWater(clampedMl, label);
       });

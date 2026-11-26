@@ -41,6 +41,35 @@ export function renderContainerSvg(kind, drinkId = 'water', cls = 'drink-svg') {
   const p = getDrinkPalette(drinkId);
 
   switch (kind) {
+    case 'cappuccino':
+      return `
+        <svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M18 9 Q17 6 19 4" fill="none" stroke="#9ca3af" stroke-width="1.6" stroke-linecap="round" opacity="0.7"/>
+          <path d="M25 8 Q24 5 26 3" fill="none" stroke="#9ca3af" stroke-width="1.6" stroke-linecap="round" opacity="0.7"/>
+          <path d="M33 21 H36.5 C39.5 21 41 23 41 25.5 C41 28 39.5 30 36.5 30 H33" fill="none" stroke="#1e293b" stroke-opacity="0.45" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M11 18 H34 L31.5 34.5 C30.8 38.2 27.5 40.5 22.5 40.5 C17.5 40.5 14.2 38.2 13.5 34.5 Z" fill="#f8fafc" stroke="#1e293b" stroke-opacity="0.45" stroke-width="2" stroke-linejoin="round"/>
+          <ellipse cx="22.5" cy="18" rx="11.5" ry="3.5" fill="#8b5a2b"/>
+          <ellipse cx="22.5" cy="17.2" rx="10" ry="2.8" fill="#fff7ed"/>
+          <circle cx="20" cy="17" r="1.1" fill="#78350f" opacity="0.7"/>
+          <circle cx="24" cy="16.4" r="0.9" fill="#78350f" opacity="0.7"/>
+          <circle cx="25.5" cy="17.8" r="1" fill="#78350f" opacity="0.7"/>
+          <ellipse cx="22.5" cy="41.8" rx="14" ry="2.2" fill="#e2e8f0" stroke="#1e293b" stroke-opacity="0.3" stroke-width="1.4"/>
+        </svg>
+      `;
+
+    case 'mug':
+      return `
+        <svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M19 9 Q18 6 20 4" fill="none" stroke="#9ca3af" stroke-width="1.6" stroke-linecap="round" opacity="0.7"/>
+          <path d="M26 8 Q25 5 27 3" fill="none" stroke="#9ca3af" stroke-width="1.6" stroke-linecap="round" opacity="0.7"/>
+          <path d="M33 19 H37 C40 19 41.5 21 41.5 24 C41.5 27 40 29 37 29 H33" fill="none" stroke="#1e293b" stroke-opacity="0.48" stroke-width="2.3" stroke-linecap="round"/>
+          <path d="M12 15 H34 V35 C34 38.8 30.8 41.5 26.5 41.5 H19.5 C15.2 41.5 12 38.8 12 35 Z" fill="#f8fafc" stroke="#1e293b" stroke-opacity="0.45" stroke-width="2" stroke-linejoin="round"/>
+          <ellipse cx="23" cy="16" rx="10" ry="2.6" fill="${p.liquidBot}"/>
+          <ellipse cx="23" cy="15.4" rx="8.5" ry="1.8" fill="${p.liquidTop}" opacity="0.85"/>
+          <path d="M15.5 20 V34" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
+        </svg>
+      `;
+
     case 'half_glass':
       return `
         <svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true">

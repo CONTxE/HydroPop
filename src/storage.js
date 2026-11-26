@@ -15,7 +15,7 @@
 
 const STORAGE_KEY = 'hydropop_data_v3';
 const VALID_UNITS = new Set(['ml', 'oz']);
-const VALID_DRINKS = new Set(['water', 'tea', 'infusion', 'coca_zero']);
+const VALID_DRINKS = new Set(['water', 'tea', 'coca_zero']);
 const VALID_ACTIVITIES = new Set(['light', 'moderate', 'active']);
 const VALID_INTERVALS = new Set([60, 90, 120]);
 const VALID_URINE_CHECKS = new Set([
@@ -47,7 +47,8 @@ function sanitizeSip(rawSip, idx) {
   if (!Number.isFinite(amountMl) || amountMl <= 0 || amountMl > 10000) return null;
   const effectiveMl =
     Number.isFinite(rawEffective) && rawEffective > 0 && rawEffective <= 10000 ? rawEffective : amountMl;
-  const drinkId = VALID_DRINKS.has(rawSip.drinkId) ? rawSip.drinkId : 'water';
+  const normalizedDrink = rawSip.drinkId === 'infusion' ? 'tea' : rawSip.drinkId;
+  const drinkId = VALID_DRINKS.has(normalizedDrink) ? normalizedDrink : 'water';
   const label =
     typeof rawSip.label === 'string' && rawSip.label.trim()
       ? rawSip.label.trim().slice(0, 40)
@@ -95,7 +96,8 @@ export function createDefaultData() {
       soundEnabled: true
     },
     lastActiveDate: dateKey(),
-    lastSavedAt: Date.now()
+    lastSavedAt: Date.now(),
+    customPresets: []
   };
 }
 
@@ -185,10 +187,11 @@ function sanitizeLoadedData(raw) {
 
   const rawSettings = isPlainObject(raw.settings) ? raw.settings : {};
   const intervalNum = Number(rawSettings.intervalMinutes);
+  const rawSelectedDrink = rawSettings.selectedDrink === 'infusion' ? 'tea' : rawSettings.selectedDrink;
   const settings = {
     unit: VALID_UNITS.has(rawSettings.unit) ? rawSettings.unit : defaults.settings.unit,
-    selectedDrink: VALID_DRINKS.has(rawSettings.selectedDrink)
-      ? rawSettings.selectedDrink
+    selectedDrink: VALID_DRINKS.has(rawSelectedDrink)
+      ? rawSelectedDrink
       : defaults.settings.selectedDrink,
     smartReminders:
       typeof rawSettings.smartReminders === 'boolean'
@@ -221,6 +224,24 @@ function sanitizeLoadedData(raw) {
       ? Number(raw.lastSavedAt)
       : Date.now();
 
+  const customPresets = [];
+  if (Array.isArray(raw.customPresets)) {
+    for (let i = 0; i < raw.customPresets.length && customPresets.length < 12; i++) {
+      const p = raw.customPresets[i];
+      if (!isPlainObject(p)) continue;
+      const label = typeof p.label === 'string' ? p.label.trim().slice(0, 40) : '';
+      const ml = Math.round(Number(p.ml));
+      if (!label || !Number.isFinite(ml) || ml < 10 || ml > 5000) continue;
+      const dId = p.drinkId === 'infusion' ? 'tea' : p.drinkId;
+      customPresets.push({
+        id: typeof p.id === 'string' && p.id.trim() ? p.id.trim().slice(0, 40) : `cp-${i}`,
+        label,
+        ml,
+        drinkId: VALID_DRINKS.has(dId) ? dId : 'water'
+      });
+    }
+  }
+
   return {
     dailyGoal,
     logs,
@@ -229,7 +250,8 @@ function sanitizeLoadedData(raw) {
     profile: { name: cleanName, weightKg, activity },
     settings,
     lastActiveDate,
-    lastSavedAt
+    lastSavedAt,
+    customPresets
   };
 }
 

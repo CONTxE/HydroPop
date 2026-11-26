@@ -11,9 +11,8 @@ export { dateKey, exportBackupJson, importBackupJson, loadData, resetData, saveD
 
 export const DRINK_TYPES = [
   { id: 'water', label: 'Acqua', detail: 'Acqua naturale', factor: 1.0, icon: 'water_drop', tone: 'primary' },
-  { id: 'tea', label: 'Tè', detail: 'Tè leggero', factor: 0.9, icon: 'emoji_food_beverage', tone: 'secondary' },
-  { id: 'infusion', label: 'Tisane', detail: 'Infuso caldo', factor: 0.95, icon: 'spa', tone: 'tertiary' },
-  { id: 'coca_zero', label: 'Coca Zero', detail: 'Bibita senza zuccheri', factor: 0.85, icon: 'local_drink', tone: 'neutral' }
+  { id: 'coca_zero', label: 'Coca Zero', detail: 'Bibita senza zuccheri', factor: 0.85, icon: 'local_drink', tone: 'neutral' },
+  { id: 'tea', label: 'Tè e Tisane', detail: 'Tè o infuso', factor: 0.95, icon: 'emoji_food_beverage', tone: 'secondary' }
 ];
 
 export const URINE_CHECK_LEVELS = [
@@ -131,7 +130,40 @@ export const EVOLUTION_LEVELS = [
 ];
 
 export function getDrinkMeta(drinkId) {
-  return DRINK_TYPES.find((d) => d.id === drinkId) || DRINK_TYPES[0];
+  const normalized = drinkId === 'infusion' ? 'tea' : drinkId;
+  return DRINK_TYPES.find((d) => d.id === normalized) || DRINK_TYPES[0];
+}
+
+export function saveCustomPreset(state, { label, ml, drinkId }) {
+  const cleanLabel = typeof label === 'string' ? label.trim().slice(0, 40) : '';
+  const cleanMl = Math.round(Number(ml));
+  if (!cleanLabel || !Number.isFinite(cleanMl) || cleanMl < 10 || cleanMl > 5000) return null;
+
+  if (!Array.isArray(state.customPresets)) {
+    state.customPresets = [];
+  }
+  const existingIdx = state.customPresets.findIndex(
+    (p) => p.label.toLowerCase() === cleanLabel.toLowerCase()
+  );
+  const entry = {
+    id: existingIdx >= 0 ? state.customPresets[existingIdx].id : `cp-${Date.now().toString(36)}`,
+    label: cleanLabel,
+    ml: cleanMl,
+    drinkId: getDrinkMeta(drinkId).id
+  };
+  if (existingIdx >= 0) {
+    state.customPresets.splice(existingIdx, 1);
+  }
+  state.customPresets.unshift(entry);
+  state.customPresets = state.customPresets.slice(0, 12);
+  saveData(state);
+  return entry;
+}
+
+export function removeCustomPreset(state, presetId) {
+  if (!Array.isArray(state.customPresets)) return;
+  state.customPresets = state.customPresets.filter((p) => p.id !== presetId);
+  saveData(state);
 }
 
 export function getUrineCheckMeta(checkId) {
