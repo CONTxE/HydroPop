@@ -32,96 +32,100 @@ export function getFaceBand(percent) {
   return 'super-thirsty';
 }
 
-export function getFaceMarkup(percent, yOffset = 0, scale = 1.15) {
+export function getFaceMarkup(percent, yOffset = 0, scale = 1.05) {
   const band = getFaceBand(percent);
   const cy = 135 + yOffset;
   let inner = '';
 
   if (band === 'celebrate') {
     inner = `
-      <g class="face-100">
-        <path d="M -28 -6 A 7 7 0 0 1 -14 -6" fill="none" stroke="#2D3142" stroke-width="4.4" stroke-linecap="round"/>
-        <path d="M 14 -6 A 7 7 0 0 1 28 -6" fill="none" stroke="#2D3142" stroke-width="4.4" stroke-linecap="round"/>
-        <ellipse cx="-26" cy="4" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.9"/>
-        <ellipse cx="26" cy="4" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.9"/>
-        <path d="M -11 6 L 11 6 C 11 19, -11 19, -11 6 Z" fill="#7A2E3A" stroke="#2D3142" stroke-width="3.6" stroke-linejoin="round"/>
-        <path d="M -7 12 Q 0 9 7 12 C 6 16, -6 16, -7 12 Z" fill="#FF8A93"/>
-        <path d="M 38 -25 L 40 -19 L 46 -17 L 40 -15 L 38 -9 L 36 -15 L 30 -17 L 36 -19 Z" fill="#7CC6FE"/>
-        <path d="M -36 12 L -34.5 16 L -30.5 17.5 L -34.5 19 L -36 23 L -37.5 19 L -41.5 17.5 L -37.5 16 Z" fill="#7CC6FE"/>
+      <g class="face-celebrate">
+        <!-- Occhi ^ ^ -->
+        <path d="M -22 -6 A 5 5 0 0 1 -12 -6" fill="none" stroke="#2D3142" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M 14 -6 A 5 5 0 0 1 24 -6" fill="none" stroke="#2D3142" stroke-width="3.5" stroke-linecap="round"/>
+        <!-- Guance -->
+        <ellipse cx="-22" cy="2" rx="6.5" ry="3.5" fill="#FF9AA2" opacity="0.9"/>
+        <ellipse cx="22" cy="2" rx="6.5" ry="3.5" fill="#FF9AA2" opacity="0.9"/>
+        <!-- Bocca aperta -->
+        <path d="M -8 6 L 8 6 C 8 16, -8 16, -8 6 Z" fill="#7A2E3A" stroke="#2D3142" stroke-width="2.5" stroke-linejoin="round"/>
+        <!-- Lingua interna -->
+        <path d="M -5 10 Q 0 8 5 10 C 4 13, -4 13, -5 10 Z" fill="#FF8A93"/>
+        <!-- Stelline / Sparkles ai lati (L e R) -->
+        <path d="M -29 8 L -28 11.5 L -24.5 13 L -28 14.5 L -29 18 L -30 14.5 L -33.5 13 L -30 11.5 Z" fill="#7CC6FE"/>
+        <path d="M 29 -18 L 30.5 -13.5 L 35 -12 L 30.5 -10.5 L 29 -6 L 27.5 -10.5 L 23 -12 L 27.5 -13.5 Z" fill="#7CC6FE"/>
       </g>
     `;
   } else if (band === 'happy') {
     inner = `
-      <g class="face-75">
-        <circle cx="-21" cy="-7" r="6.2" fill="#2D3142"/>
-        <circle cx="-19" cy="-9" r="2" fill="#FFFFFF"/>
-        <circle cx="21" cy="-7" r="6.2" fill="#2D3142"/>
-        <circle cx="23" cy="-9" r="2" fill="#FFFFFF"/>
-        <ellipse cx="-26" cy="4" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.85"/>
-        <ellipse cx="26" cy="4" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.85"/>
-        <path d="M -7 8 Q 0 15 7 8" fill="none" stroke="#2D3142" stroke-width="4" stroke-linecap="round"/>
+      <g class="face-happy">
+        <!-- Occhi con riflesso -->
+        <circle cx="-16" cy="-6" r="4.5" fill="#2D3142"/>
+        <circle cx="-14.5" cy="-7.5" r="1.3" fill="#FFFFFF"/>
+        <circle cx="16" cy="-6" r="4.5" fill="#2D3142"/>
+        <circle cx="17.5" cy="-7.5" r="1.3" fill="#FFFFFF"/>
+        <!-- Guance -->
+        <ellipse cx="-22" cy="2" rx="6.5" ry="3.5" fill="#FF9AA2" opacity="0.85"/>
+        <ellipse cx="22" cy="2" rx="6.5" ry="3.5" fill="#FF9AA2" opacity="0.85"/>
+        <!-- Sorriso -->
+        <path d="M -5 7 Q 0 13 5 7" fill="none" stroke="#2D3142" stroke-width="3" stroke-linecap="round"/>
       </g>
     `;
   } else if (band === 'neutral') {
     inner = `
-      <g class="face-50">
-        <circle cx="-21" cy="-7" r="6" fill="#2D3142"/>
-        <circle cx="21" cy="-7" r="6" fill="#2D3142"/>
-        <ellipse cx="-26" cy="4" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.75"/>
-        <ellipse cx="26" cy="4" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.75"/>
-        <line x1="-8" y1="10" x2="8" y2="10" stroke="#2D3142" stroke-width="4" stroke-linecap="round"/>
+      <g class="face-neutral">
+        <!-- Occhi tondi -->
+        <circle cx="-16" cy="-6" r="4.5" fill="#2D3142"/>
+        <circle cx="16" cy="-6" r="4.5" fill="#2D3142"/>
+        <!-- Guance -->
+        <ellipse cx="-22" cy="2" rx="6.5" ry="3.5" fill="#FF9AA2" opacity="0.75"/>
+        <ellipse cx="22" cy="2" rx="6.5" ry="3.5" fill="#FF9AA2" opacity="0.75"/>
+        <!-- Linea bocca piatta -->
+        <line x1="-5" y1="8" x2="5" y2="8" stroke="#2D3142" stroke-width="3" stroke-linecap="round"/>
       </g>
     `;
   } else if (band === 'thirsty') {
     inner = `
-      <g class="face-25">
-        <path d="M -29 -17 Q -21 -17 -16 -22" fill="none" stroke="#2D3142" stroke-width="4.2" stroke-linecap="round"/>
-        <path d="M 29 -17 Q 21 -17 16 -22" fill="none" stroke="#2D3142" stroke-width="4.2" stroke-linecap="round"/>
-        <circle cx="-21" cy="-7" r="6.2" fill="#2D3142"/>
-        <circle cx="-19" cy="-9" r="2" fill="#FFFFFF"/>
-        <circle cx="21" cy="-7" r="6.2" fill="#2D3142"/>
-        <circle cx="23" cy="-9" r="2" fill="#FFFFFF"/>
-        <ellipse cx="-26" cy="4" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.85"/>
-        <ellipse cx="26" cy="4" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.85"/>
-        <path d="M -7 12 Q 0 7 7 12" fill="none" stroke="#2D3142" stroke-width="4" stroke-linecap="round"/>
+      <g class="face-thirsty">
+        <!-- Sopracciglia preoccupate -->
+        <path d="M -22 -14 Q -16 -12 -12 -16" fill="none" stroke="#2D3142" stroke-width="3" stroke-linecap="round"/>
+        <path d="M 22 -14 Q 16 -12 12 -16" fill="none" stroke="#2D3142" stroke-width="3" stroke-linecap="round"/>
+        <!-- Occhi con riflesso -->
+        <circle cx="-16" cy="-6" r="4.5" fill="#2D3142"/>
+        <circle cx="-14.5" cy="-7.5" r="1.3" fill="#FFFFFF"/>
+        <circle cx="16" cy="-6" r="4.5" fill="#2D3142"/>
+        <circle cx="17.5" cy="-7.5" r="1.3" fill="#FFFFFF"/>
+        <!-- Guance -->
+        <ellipse cx="-22" cy="2" rx="6.5" ry="3.5" fill="#FF9AA2" opacity="0.85"/>
+        <ellipse cx="22" cy="2" rx="6.5" ry="3.5" fill="#FF9AA2" opacity="0.85"/>
+        <!-- Bocca triste -->
+        <path d="M -5 10 Q 0 6 5 10" fill="none" stroke="#2D3142" stroke-width="3" stroke-linecap="round"/>
       </g>
     `;
   } else {
     inner = `
       <g class="face-super-thirsty">
-        <!-- Sopracciglia alte arcuate -->
-        <path d="M -30 -22 C -23 -22, -18 -25, -15 -30" fill="none" stroke="#2D3142" stroke-width="4.6" stroke-linecap="round"/>
-        <path d="M 30 -22 C 23 -22, 18 -25, 15 -30" fill="none" stroke="#2D3142" stroke-width="4.6" stroke-linecap="round"/>
-
-        <!-- Occhio sinistro grande -->
-        <path d="M -32 -12 L -12 -16 C -11 -2, -33 1, -32 -12 Z" fill="#FFFFFF" stroke="#2D3142" stroke-width="4" stroke-linejoin="round"/>
-        <path d="M -27 -13 C -27 -6, -17 -7, -17 -15 Z" fill="#2D3142"/>
-        <line x1="-33" y1="-12" x2="-11" y2="-16" stroke="#2D3142" stroke-width="4.8" stroke-linecap="round"/>
-
-        <!-- Occhio destro grande -->
-        <path d="M 12 -16 L 32 -12 C 33 1, 11 -2, 12 -16 Z" fill="#FFFFFF" stroke="#2D3142" stroke-width="4" stroke-linejoin="round"/>
-        <path d="M 17 -15 C 17 -7, 27 -6, 27 -13 Z" fill="#2D3142"/>
-        <line x1="11" y1="-16" x2="33" y2="-12" stroke="#2D3142" stroke-width="4.8" stroke-linecap="round"/>
-
-        <!-- Guancette -->
-        <ellipse cx="-28" cy="5" rx="9.5" ry="5" fill="#FF9AA2" opacity="0.9"/>
-        <ellipse cx="28" cy="5" rx="9.5" ry="5" fill="#FF9AA2" opacity="0.9"/>
-
-        <!-- Bocca a cupola aperta -->
-        <path d="M -16 16 C -16 1, 16 1, 16 16 C 16 20, -16 20, -16 16 Z" fill="#2D3142"/>
-
-        <!-- Linguetta larga rosa -->
-        <path d="M -8 12 L -8 22 C -8 30, 8 30, 8 22 L 8 12 C 3 10, -3 10, -8 12 Z" fill="#FF8A93" stroke="#2D3142" stroke-width="3.8" stroke-linejoin="round"/>
-        <line x1="0" y1="12" x2="0" y2="21" stroke="#2D3142" stroke-width="3" stroke-linecap="round"/>
-
-        <!-- Goccia di sudore tutta a destra ben staccata -->
-        <path d="M 43 -35 C 43 -35, 51 -23, 51 -18 C 51 -13.5, 47.5 -10, 43 -10 C 38.5 -10, 35 -13.5, 35 -18 C 35 -23, 43 -35, 43 -35 Z" fill="#8ECAE6"/>
-        <ellipse cx="46.5" cy="-18" rx="1.8" ry="3.8" fill="#FFFFFF" opacity="0.8"/>
+        <!-- Sopracciglia stanche -->
+        <path d="M -25 -15 Q -18 -15 -14 -20" fill="none" stroke="#2D3142" stroke-width="3" stroke-linecap="round"/>
+        <path d="M 25 -15 Q 18 -15 14 -20" fill="none" stroke="#2D3142" stroke-width="3" stroke-linecap="round"/>
+        <!-- Occhi " > < " piccoli, spessi, ben distanziati -->
+        <path d="M -25 -12 L -18 -9 L -25 -6" fill="none" stroke="#2D3142" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M 25 -12 L 18 -9 L 25 -6" fill="none" stroke="#2D3142" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Guance -->
+        <ellipse cx="-22" cy="2" rx="6.5" ry="3.5" fill="#FF9AA2" opacity="0.85"/>
+        <ellipse cx="22" cy="2" rx="6.5" ry="3.5" fill="#FF9AA2" opacity="0.85"/>
+        <!-- Bocca aperta -->
+        <path d="M -7 9 C -7 3, 7 3, 7 9 C 7 11, -7 11, -7 9 Z" fill="#2D3142"/>
+        <!-- Linguetta rosa penzolante -->
+        <path d="M -4 10 L -4 15 A 4 4 0 0 0 4 15 L 4 10 Z" fill="#FF8A93" stroke="#2D3142" stroke-width="2.5" stroke-linejoin="round"/>
+        <line x1="0" y1="10" x2="0" y2="14" stroke="#2D3142" stroke-width="2" stroke-linecap="round"/>
+        <!-- Gocciolina di sudore azzurra a destra -->
+        <path d="M 31 -18 C 31 -18 36 -12 36 -8.5 A 5 5 0 1 1 26 -8.5 C 26 -12 31 -18 31 -18 Z" fill="#8ECAE6"/>
+        <ellipse cx="33" cy="-8.5" rx="1.2" ry="2.4" fill="#FFFFFF" opacity="0.8"/>
       </g>
     `;
   }
 
-  return `<g class="mascot-face mascot-face--${band}" transform="translate(110, ${cy}) scale(${scale})">${inner}</g>`;
+  return `<g class="mascot-face mascot-face--${band}" transform="translate(110, ${cy}) translate(0, 5) scale(${scale})">${inner}</g>`;
 }
 
 function getContainerConfig(mascotId) {
