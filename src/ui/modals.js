@@ -7,6 +7,7 @@ import {
   getDrinkMeta,
   getLevelMeta,
   getProgressionStats,
+  getTodayHasSupplements,
   getUrineCheckMeta,
   resetData,
   saveData,
@@ -495,7 +496,8 @@ function bindSheetSwipeToClose(sheet, handle) {
 
 export function openUrineCheckModal(state, { onConfirm }) {
   const existingCheck = getDayUrineCheck(state);
-  let selectedId = existingCheck ? existingCheck.id : 'light_yellow';
+  let selectedId = existingCheck ? existingCheck.level : 'light_yellow';
+  let hasSupplements = getTodayHasSupplements(state);
 
   const renderFeedback = (lvl) => {
     const isAction = lvl.actionMl > 0;
@@ -505,6 +507,13 @@ export function openUrineCheckModal(state, { onConfirm }) {
         <span class="urine-feedback__title">${escapeHtml(lvl.name)} — ${escapeHtml(lvl.status)}</span>
       </div>
       <p class="urine-feedback__desc">${escapeHtml(lvl.description)}</p>
+      <label class="urine-supplements-row" for="toggle-urine-supplements">
+        <span class="urine-supplements-text">Ho assunto multivitaminici / vitamine B oggi</span>
+        <span class="switch">
+          <input type="checkbox" id="toggle-urine-supplements" ${hasSupplements ? 'checked' : ''} />
+          <span class="switch-track"></span>
+        </span>
+      </label>
       <button
         type="button"
         class="${isAction ? 'btn-primary' : 'btn-secondary'} btn-full urine-confirm-btn"
@@ -526,7 +535,7 @@ export function openUrineCheckModal(state, { onConfirm }) {
       <div class="modal-header modal-header--row">
         <div class="modal-header">
           <h3 class="headline-md" id="modal-title-urine">Check Idratazione</h3>
-          <p class="muted-sm">Confronta e seleziona il colore</p>
+          <p class="muted-sm">Confronta solo se noti cambiamenti</p>
         </div>
         <button type="button" class="icon-circle-btn" id="btn-urine-close" aria-label="Chiudi">
           <span class="material-symbols-outlined" aria-hidden="true">close</span>
@@ -562,10 +571,6 @@ export function openUrineCheckModal(state, { onConfirm }) {
       <div class="urine-feedback-card" id="urine-feedback-card">
         ${renderFeedback(getUrineCheckMeta(selectedId))}
       </div>
-
-      <p class="urine-disclaimer">
-        Nota: multivitaminici (vitamine del gruppo B), integratori o alcuni alimenti possono alterare il colore naturale.
-      </p>
     </div>
     `,
     (sheet) => {
@@ -573,14 +578,18 @@ export function openUrineCheckModal(state, { onConfirm }) {
       sheet.querySelector('#btn-urine-close')?.addEventListener('click', closeModal);
 
       const feedbackCard = sheet.querySelector('#urine-feedback-card');
-      const bindConfirm = () => {
+      const bindFeedbackControls = () => {
+        const supToggle = sheet.querySelector('#toggle-urine-supplements');
+        supToggle?.addEventListener('change', () => {
+          hasSupplements = Boolean(supToggle.checked);
+        });
         sheet.querySelector('#btn-urine-confirm')?.addEventListener('click', () => {
           const level = getUrineCheckMeta(selectedId);
           closeModal();
-          onConfirm(level);
+          onConfirm({ level, hasSupplements });
         });
       };
-      bindConfirm();
+      bindFeedbackControls();
 
       sheet.querySelectorAll('[data-urine-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -592,7 +601,7 @@ export function openUrineCheckModal(state, { onConfirm }) {
           });
           if (feedbackCard) {
             feedbackCard.innerHTML = renderFeedback(getUrineCheckMeta(selectedId));
-            bindConfirm();
+            bindFeedbackControls();
           }
         });
       });

@@ -1,19 +1,23 @@
 import {
   DRINK_TYPES,
+  URINE_CHECK_LEVELS,
   calculateStreak,
   formatRelativeTime,
   formatVolume,
+  getAdaptiveGoalSuggestion,
   getDayLogs,
   getDayTotalMl,
   getDayUrineCheck,
   getDrinkMeta,
+  getEffectiveDailyGoal,
   getLevelMeta,
   getProgressionStats,
-  saveData
+  saveData,
+  shouldShowUrinePrompt
 } from '../state.js';
 import { computeFillY, getFaceBand, getFaceMarkup, getFaceYOffset, renderMascotSVG } from '../mascots.js';
 import { attachMascotInteractions } from '../physics.js';
-import { escapeHtml, formatTodayDate } from '../utils/format.js';
+import { escapeHtml, formatTime, formatTodayDate } from '../utils/format.js';
 
 const QUICK_PRESETS = [
   { ml: 250, name: 'Bicchiere', icon: 'water_full', cls: 'quick-btn--glass' },
@@ -23,7 +27,7 @@ const QUICK_PRESETS = [
 
 function computeTodayMetrics(state) {
   const unit = state.settings.unit;
-  const goalMl = Math.max(500, state.dailyGoal);
+  const goalMl = getEffectiveDailyGoal(state);
   const todayLogs = getDayLogs(state);
   const totalMl = getDayTotalMl(state);
   const percent = Math.round((totalMl / goalMl) * 100);
@@ -33,6 +37,8 @@ function computeTodayMetrics(state) {
   const lastLog = todayLogs[todayLogs.length - 1] || null;
   const selectedDrink = getDrinkMeta(state.settings.selectedDrink);
   const todayCheck = getDayUrineCheck(state);
+  const suggestion = getAdaptiveGoalSuggestion(state);
+  const showPrompt = shouldShowUrinePrompt(state);
   const prog = getProgressionStats(state);
   const activeLvl = getLevelMeta(state.selectedMascot);
 
@@ -63,6 +69,8 @@ function computeTodayMetrics(state) {
     lastLog,
     selectedDrink,
     todayCheck,
+    suggestion,
+    showPrompt,
     prog,
     activeLvl,
     levelProgressText,
@@ -147,6 +155,100 @@ export function renderTodayView(mainEl, state, handlers) {
         </div>
       </section>
 
+      ${
+        m.showPrompt && !handlers.pendingQuickRehydrate
+          ? `
+            <div class="urine-prompt-banner" id="urine-prompt-banner" role="region" aria-label="Promemoria check idratazione">
+              <div class="urine-prompt-banner__head">
+                <p class="urine-prompt-banner__text">Hai fatto pipì recentemente? Com'era il colore?</p>
+                <button type="button" class="urine-prompt-no-btn" id="btn-urine-prompt-no">No</button>
+              </div>
+              <div class="urine-prompt-dots" role="group" aria-label="Seleziona il colore">
+                ${URINE_CHECK_LEVELS.map(
+                  (lvl) => `
+                  <button
+                    type="button"
+                    class="urine-prompt-dot-btn"
+                    data-prompt-color="${lvl.id}"
+                    aria-label="${escapeHtml(lvl.name)} (${escapeHtml(lvl.status)})"
+                    title="${escapeHtml(lvl.name)}"
+                  >
+                    <span class="urine-prompt-dot" style="background:${lvl.color}"></span>
+                  </button>
+                `
+                ).join('')}
+              </div>
+            </div>
+          `
+          : ''
+      }
+
+      ${
+        handlers.pendingQuickRehydrate
+          ? `
+            <div class="urine-followup-banner" id="urine-followup-banner">
+              <div class="urine-followup-banner__copy">
+                <span class="liquid-check-pill__dot" style="background:${handlers.pendingQuickRehydrate.color}" aria-hidden="true"></span>
+                <span><strong>${escapeHtml(handlers.pendingQuickRehydrate.status)}</strong> · Bevi ora per reintegrare</span>
+              </div>
+              <div class="urine-followup-banner__actions">
+                <button type="button" class="btn-primary btn-sm" id="btn-urine-quick-add">
+                  +${handlers.pendingQuickRehydrate.actionMl} ml
+                </button>
+                <button type="button" class="icon-circle-btn" id="btn-urine-followup-close" aria-label="Chiudi suggerimento">
+                  <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                </button>
+              </div>
+            </div>
+          `
+          : ''
+      }
+
+      ${
+        m.suggestion
+          ? `
+            <div class="adaptive-goal-card" id="adaptive-goal-card" role="region" aria-label="Suggerimento obiettivo idratazione">
+              <div class="adaptive-goal-card__head">
+                <span class="adaptive-goal-card__icon" aria-hidden="true">
+                  <span class="material-symbols-outlined icon-filled">auto_awesome</span>
+                </span>
+                <p class="adaptive-goal-card__msg">
+                  ${
+                    m.suggestion.type === 'increase'
+                      ? `Hai bevuto <strong>${formatVolume(m.suggestion.totalMl, m.unit)}</strong> ma risulti ancora disidratato. Il tuo fabbisogno oggi è più alto del previsto.`
+                      : `Da 3 giorni raggiungi il 100% con urine molto chiare. Vuoi ridurre l'obiettivo base di 250 ml?`
+                  }
+                </p>
+              </div>
+              <div class="adaptive-goal-card__actions">
+                ${
+                  m.suggestion.type === 'increase'
+                    ? `
+                      <button type="button" class="btn-primary adaptive-btn" data-adaptive-action="increase_base">
+                        Aumenta obiettivo a ${formatVolume(m.suggestion.suggestedBaseGoal, m.unit)}
+                      </button>
+                      <button type="button" class="btn-secondary adaptive-btn" data-adaptive-action="increase_today">
+                        Aggiungi +300 ml solo oggi
+                      </button>
+                      <button type="button" class="adaptive-dismiss-btn" data-adaptive-action="dismiss">
+                        Ignora
+                      </button>
+                    `
+                    : `
+                      <button type="button" class="btn-primary adaptive-btn" data-adaptive-action="decrease_base">
+                        Riduci obiettivo a ${formatVolume(m.suggestion.suggestedBaseGoal, m.unit)}
+                      </button>
+                      <button type="button" class="adaptive-dismiss-btn" data-adaptive-action="dismiss">
+                        Ignora
+                      </button>
+                    `
+                }
+              </div>
+            </div>
+          `
+          : ''
+      }
+
       <section class="action-section" aria-label="Registra una bevanda">
         <div class="section-row">
           <h3 class="section-heading">Registra bevanda</h3>
@@ -209,8 +311,8 @@ export function renderTodayView(mainEl, state, handlers) {
             <span class="liquid-check-pill__label">Check colore</span>
             ${
               m.todayCheck
-                ? `<span class="liquid-check-pill__status"><span class="liquid-check-pill__dot" style="background:${m.todayCheck.color}" aria-hidden="true"></span>${escapeHtml(m.todayCheck.status)}</span>`
-                : `<span class="liquid-check-pill__hint">Scala Armstrong</span>`
+                ? `<span class="liquid-check-pill__status"><span class="liquid-check-pill__dot" style="background:${m.todayCheck.color}" aria-hidden="true"></span>${escapeHtml(m.todayCheck.status)} · ${escapeHtml(formatTime(m.todayCheck.timestamp))}</span>`
+                : ''
             }
           </button>
         </div>
@@ -222,6 +324,21 @@ export function renderTodayView(mainEl, state, handlers) {
   mainEl.querySelector('#btn-open-evolution')?.addEventListener('click', handlers.onOpenEvolution);
   mainEl.querySelector('#btn-xp-evolution')?.addEventListener('click', handlers.onOpenEvolution);
   mainEl.querySelector('#btn-urine-check')?.addEventListener('click', handlers.onOpenUrineCheck);
+  mainEl.querySelector('#btn-urine-prompt-no')?.addEventListener('click', handlers.onPromptSnooze);
+  mainEl.querySelector('#btn-urine-quick-add')?.addEventListener('click', handlers.onQuickRehydrate);
+  mainEl.querySelector('#btn-urine-followup-close')?.addEventListener('click', handlers.onDismissFollowup);
+
+  mainEl.querySelectorAll('[data-prompt-color]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      handlers.onPromptColorSelect(btn.dataset.promptColor);
+    });
+  });
+
+  mainEl.querySelectorAll('[data-adaptive-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      handlers.onAdaptiveAction(btn.dataset.adaptiveAction);
+    });
+  });
 
   const stageEl = mainEl.querySelector('#mascot-stage');
   attachMascotInteractions(stageEl);
@@ -324,15 +441,16 @@ export function updateTodayViewInPlace(mainEl, state, { addedEffectiveMl = 0, ju
 
   const checkBtn = view.querySelector('#btn-urine-check');
   if (checkBtn) {
-    const statusSlot = checkBtn.querySelector('.liquid-check-pill__status, .liquid-check-pill__hint');
-    if (statusSlot) {
-      if (m.todayCheck) {
+    let statusSlot = checkBtn.querySelector('.liquid-check-pill__status');
+    if (m.todayCheck) {
+      if (!statusSlot) {
+        statusSlot = document.createElement('span');
         statusSlot.className = 'liquid-check-pill__status';
-        statusSlot.innerHTML = `<span class="liquid-check-pill__dot" style="background:${m.todayCheck.color}" aria-hidden="true"></span>${escapeHtml(m.todayCheck.status)}`;
-      } else {
-        statusSlot.className = 'liquid-check-pill__hint';
-        statusSlot.textContent = 'Scala Armstrong';
+        checkBtn.appendChild(statusSlot);
       }
+      statusSlot.innerHTML = `<span class="liquid-check-pill__dot" style="background:${m.todayCheck.color}" aria-hidden="true"></span>${escapeHtml(m.todayCheck.status)} · ${escapeHtml(formatTime(m.todayCheck.timestamp))}`;
+    } else if (statusSlot) {
+      statusSlot.remove();
     }
   }
 

@@ -99,16 +99,33 @@ export function createDefaultData() {
   };
 }
 
-function sanitizeUrineCheck(rawCheck) {
-  if (!isPlainObject(rawCheck) || !VALID_URINE_CHECKS.has(rawCheck.id)) return null;
+function sanitizeUrineCheckItem(rawCheck) {
+  if (!isPlainObject(rawCheck)) return null;
+  const level = rawCheck.level || rawCheck.id;
+  if (!VALID_URINE_CHECKS.has(level)) return null;
   const label = typeof rawCheck.label === 'string' && rawCheck.label.trim()
     ? rawCheck.label.trim().slice(0, 40)
-    : rawCheck.id;
+    : level;
   const timestamp =
     Number.isFinite(Number(rawCheck.timestamp)) && Number(rawCheck.timestamp) > 0
       ? Number(rawCheck.timestamp)
       : Date.now();
-  return { id: rawCheck.id, label, timestamp };
+  const hasSupplements = Boolean(rawCheck.hasSupplements);
+  return { level, label, timestamp, hasSupplements };
+}
+
+function sanitizeUrineChecksList(dayVal) {
+  const list = [];
+  if (Array.isArray(dayVal.urineChecks)) {
+    for (let i = 0; i < dayVal.urineChecks.length && list.length < 50; i++) {
+      const clean = sanitizeUrineCheckItem(dayVal.urineChecks[i]);
+      if (clean) list.push(clean);
+    }
+  } else if (dayVal.urineCheck) {
+    const legacy = sanitizeUrineCheckItem(dayVal.urineCheck);
+    if (legacy) list.push(legacy);
+  }
+  return list;
 }
 
 function sanitizeLoadedData(raw) {
@@ -139,8 +156,17 @@ function sanitizeLoadedData(raw) {
         if (cleanSip) sips.push(cleanSip);
       }
       const totalMl = sips.reduce((sum, s) => sum + (s.effectiveMl ?? s.amountMl), 0);
-      const urineCheck = sanitizeUrineCheck(dayVal.urineCheck);
-      logs[k] = urineCheck ? { totalMl, sips, urineCheck } : { totalMl, sips };
+      const urineChecks = sanitizeUrineChecksList(dayVal);
+      const dayEntry = { totalMl, sips };
+      if (urineChecks.length > 0) dayEntry.urineChecks = urineChecks;
+      const overrideNum = Number(dayVal.goalOverrideMl);
+      if (Number.isFinite(overrideNum) && overrideNum >= 500 && overrideNum <= 6000) {
+        dayEntry.goalOverrideMl = Math.round(overrideNum);
+      }
+      if (dayVal.adaptiveDismissed === true) {
+        dayEntry.adaptiveDismissed = true;
+      }
+      logs[k] = dayEntry;
     }
   }
 

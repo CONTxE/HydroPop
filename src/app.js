@@ -1,11 +1,18 @@
 import {
   addDrinkLog,
+  applyAdaptiveGoalAction,
   dateKey,
   formatVolume,
+  getAdaptiveGoalSuggestion,
   getDayTotalMl,
   getDrinkMeta,
+  getEffectiveDailyGoal,
+  getTodayHasSupplements,
+  getUrineCheckMeta,
   loadData,
   saveUrineCheck,
+  shouldShowUrinePrompt,
+  snoozeUrinePrompt,
   syncDayRollover,
   syncLevelUnlocks,
   undoLastLog
@@ -35,6 +42,7 @@ let currentTab = 'oggi';
 let selectedHistoryDayKey = dateKey();
 let deferredInstallPrompt = null;
 let lastAddTimestamp = 0;
+let pendingQuickRehydrate = null;
 
 const ADD_TAP_COOLDOWN_MS = 220;
 
@@ -81,7 +89,7 @@ function handleAddWater(amountMl, presetLabel, overrideDrinkId = null) {
   });
 
   const newTotal = getDayTotalMl(state);
-  const goal = state.dailyGoal;
+  const goal = getEffectiveDailyGoal(state);
   const justReachedGoal = prevTotal < goal && newTotal >= goal;
   const unlockResult = syncLevelUnlocks(state);
 
@@ -94,9 +102,16 @@ function handleAddWater(amountMl, presetLabel, overrideDrinkId = null) {
     playBloop(soundOn);
   }
 
-  // Re-render completely only if the mascot itself changed (level-up) or we're not on Today
+  const hadSuggestion = Boolean(document.getElementById('adaptive-goal-card'));
+  const hasSuggestionNow = Boolean(getAdaptiveGoalSuggestion(state));
+  const hadPrompt = Boolean(document.getElementById('urine-prompt-banner'));
+  const hasPromptNow = shouldShowUrinePrompt(state);
+
+  // Re-render completely if mascot changed, or adaptive/prompt cards appeared/disappeared
   const updatedInPlace =
     !unlockResult.leveledUp &&
+    hadSuggestion === hasSuggestionNow &&
+    hadPrompt === hasPromptNow &&
     currentTab === 'oggi' &&
     updateTodayViewInPlace(mainEl, state, {
       addedEffectiveMl: entry.effectiveMl,
@@ -152,8 +167,9 @@ function handleOpenEvolution() {
 
 function handleOpenUrineCheck() {
   openUrineCheckModal(state, {
-    onConfirm: (level) => {
-      saveUrineCheck(state, level.id);
+    onConfirm: ({ level, hasSupplements }) => {
+      pendingQuickRehydrate = null;
+      saveUrineCheck(state, level.id, hasSupplements);
       if (level.actionMl > 0) {
         handleAddWater(level.actionMl, `Check: ${level.name}`, 'water');
       } else {
@@ -165,11 +181,46 @@ function handleOpenUrineCheck() {
   });
 }
 
+function handlePromptColorSelect(levelId) {
+  const level = getUrineCheckMeta(levelId);
+  const hasSupplements = getTodayHasSupplements(state);
+  saveUrineCheck(state, level.id, hasSupplements);
+  playBloop(Boolean(state.settings.soundEnabled));
+  pendingQuickRehydrate = level.actionMl > 0 ? level : null;
+  render();
+  showToast(`Check salvato: ${level.name}`);
+}
+
+function handlePromptSnooze() {
+  snoozeUrinePrompt(2);
+  pendingQuickRehydrate = null;
+  const banner = document.getElementById('urine-prompt-banner');
+  if (banner) {
+    banner.classList.add('is-closing');
+    setTimeout(() => render(), 180);
+  } else {
+    render();
+  }
+}
+
+function handleAdaptiveAction(action) {
+  applyAdaptiveGoalAction(state, action);
+  if (action === 'increase_base') {
+    showToast(`Obiettivo aggiornato a ${formatVolume(state.dailyGoal, state.settings.unit)}`);
+  } else if (action === 'increase_today') {
+    showToast(`Obiettivo di oggi: ${formatVolume(getEffectiveDailyGoal(state), state.settings.unit)}`);
+  } else if (action === 'decrease_base') {
+    showToast(`Obiettivo ridotto a ${formatVolume(state.dailyGoal, state.settings.unit)}`);
+  }
+  render();
+}
+
 function render() {
   if (!mainEl) return;
 
   if (currentTab === 'oggi') {
     renderTodayView(mainEl, state, {
+      pendingQuickRehydrate,
       onNavigate: setTab,
       onOpenEvolution: handleOpenEvolution,
       onAddWater: handleAddWater,
@@ -179,7 +230,23 @@ function render() {
         playBloop(Boolean(state.settings.soundEnabled));
       },
       onOpenCustomAmount: () => openCustomAmountModal(state, { onAddWater: handleAddWater }),
-      onOpenUrineCheck: handleOpenUrineCheck
+      onOpenUrineCheck: handleOpenUrineCheck,
+      onPromptColorSelect: handlePromptColorSelect,
+      onPromptSnooze: handlePromptSnooze,
+      onQuickRehydrate: () => {
+        const lvl = pendingQuickRehydrate;
+        pendingQuickRehydrate = null;
+        if (lvl && lvl.actionMl > 0) {
+          handleAddWater(lvl.actionMl, `Check: ${lvl.name}`, 'water');
+        } else {
+          render();
+        }
+      },
+      onDismissFollowup: () => {
+        pendingQuickRehydrate = null;
+        render();
+      },
+      onAdaptiveAction: handleAdaptiveAction
     });
   } else if (currentTab === 'storico') {
     renderHistoryView(mainEl, state, selectedHistoryDayKey, {
@@ -226,9 +293,18 @@ function checkMidnightRollover() {
   }
 }
 
+function handleAppForeground() {
+  checkMidnightRollover();
+  if (currentTab === 'oggi' && shouldShowUrinePrompt(state) && !document.getElementById('urine-prompt-banner')) {
+    render();
+  }
+}
+
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) checkMidnightRollover();
+  if (!document.hidden) handleAppForeground();
 });
+
+window.addEventListener('focus', handleAppForeground);
 
 setInterval(checkMidnightRollover, 30000);
 

@@ -138,31 +138,177 @@ export function getUrineCheckMeta(checkId) {
   return URINE_CHECK_LEVELS.find((c) => c.id === checkId) || URINE_CHECK_LEVELS[2];
 }
 
+const URINE_SNOOZE_KEY = 'hydropop_urine_snooze_until';
+const DEHYDRATION_LEVELS = new Set(['dark_yellow', 'amber', 'brown']);
+
+export function getEffectiveDailyGoal(state, key = dateKey()) {
+  const entry = state.logs?.[key];
+  if (entry && Number.isFinite(entry.goalOverrideMl) && entry.goalOverrideMl >= 500) {
+    return entry.goalOverrideMl;
+  }
+  return Math.max(500, state.dailyGoal);
+}
+
+export function getDayUrineChecks(state, key = dateKey()) {
+  const entry = state.logs?.[key];
+  if (!entry) return [];
+  if (Array.isArray(entry.urineChecks)) return entry.urineChecks;
+  if (entry.urineCheck) {
+    return [{
+      level: entry.urineCheck.id || entry.urineCheck.level,
+      label: entry.urineCheck.label,
+      timestamp: entry.urineCheck.timestamp,
+      hasSupplements: Boolean(entry.urineCheck.hasSupplements)
+    }];
+  }
+  return [];
+}
+
 export function getDayUrineCheck(state, key = dateKey()) {
-  const entry = state.logs[key];
-  if (!entry || !entry.urineCheck) return null;
-  const meta = getUrineCheckMeta(entry.urineCheck.id);
+  const checks = getDayUrineChecks(state, key);
+  if (checks.length === 0) return null;
+  const last = checks[checks.length - 1];
+  const meta = getUrineCheckMeta(last.level);
   return {
     ...meta,
-    label: entry.urineCheck.label || meta.name,
-    timestamp: entry.urineCheck.timestamp
+    level: meta.id,
+    label: last.label || meta.name,
+    timestamp: last.timestamp,
+    hasSupplements: Boolean(last.hasSupplements)
   };
 }
 
-export function saveUrineCheck(state, checkId) {
+export function getTodayHasSupplements(state, key = dateKey()) {
+  return getDayUrineChecks(state, key).some((c) => Boolean(c.hasSupplements));
+}
+
+export function saveUrineCheck(state, checkId, hasSupplements = false) {
   syncDayRollover(state);
   const key = dateKey();
   const meta = getUrineCheckMeta(checkId);
   if (!state.logs[key]) {
     state.logs[key] = { totalMl: 0, sips: [] };
   }
-  state.logs[key].urineCheck = {
-    id: meta.id,
+  const checks = getDayUrineChecks(state, key).slice();
+  checks.push({
+    level: meta.id,
     label: meta.name,
-    timestamp: Date.now()
-  };
+    timestamp: Date.now(),
+    hasSupplements: Boolean(hasSupplements)
+  });
+  state.logs[key].urineChecks = checks;
+  delete state.logs[key].urineCheck;
   saveData(state);
   return getDayUrineCheck(state, key);
+}
+
+export function snoozeUrinePrompt(hours = 2) {
+  try {
+    localStorage.setItem(URINE_SNOOZE_KEY, String(Date.now() + hours * 3600 * 1000));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function shouldShowUrinePrompt(state, nowDate = new Date()) {
+  const minsOfDay = nowDate.getHours() * 60 + nowDate.getMinutes();
+  // Avoid night window 23:30 - 07:30
+  if (minsOfDay >= 23 * 60 + 30 || minsOfDay < 7 * 60 + 30) {
+    return false;
+  }
+
+  try {
+    const snoozeUntil = Number(localStorage.getItem(URINE_SNOOZE_KEY) || 0);
+    if (Date.now() < snoozeUntil) return false;
+  } catch {
+    // Ignore
+  }
+
+  const checks = getDayUrineChecks(state);
+  if (checks.length === 0) {
+    // Start prompting only after 08:30 if no check yet today
+    return minsOfDay >= 8 * 60 + 30;
+  }
+
+  const lastTs = checks[checks.length - 1].timestamp || 0;
+  return Date.now() - lastTs >= 3.5 * 3600 * 1000;
+}
+
+export function getAdaptiveGoalSuggestion(state, nowDate = new Date()) {
+  const key = dateKey(nowDate);
+  const entry = state.logs?.[key];
+  if (entry?.adaptiveDismissed) return null;
+
+  const effectiveGoal = getEffectiveDailyGoal(state, key);
+  const totalMl = getDayTotalMl(state, key);
+  const checks = getDayUrineChecks(state, key).filter((c) => !c.hasSupplements);
+  const dehydrationChecks = checks.filter((c) => DEHYDRATION_LEVELS.has(c.level));
+
+  if (dehydrationChecks.length > 0) {
+    const has75Pct = totalMl >= effectiveGoal * 0.75;
+    const hasAfter14 = dehydrationChecks.some((c) => new Date(c.timestamp).getHours() >= 14);
+    if (has75Pct || hasAfter14 || dehydrationChecks.length >= 2) {
+      return {
+        type: 'increase',
+        currentGoal: state.dailyGoal,
+        effectiveGoal,
+        totalMl,
+        suggestedBaseGoal: Math.min(5000, state.dailyGoal + 300),
+        suggestedTodayGoal: Math.min(6000, effectiveGoal + 300)
+      };
+    }
+  }
+
+  // Inverse logic: 3 consecutive days at 100% with only 'transparent' checks (and no dark checks)
+  let consecutiveTransparentDays = 0;
+  for (let i = 0; i < 3; i++) {
+    const d = new Date(nowDate);
+    d.setDate(nowDate.getDate() - i);
+    const dk = dateKey(d);
+    const dayGoal = getEffectiveDailyGoal(state, dk);
+    const dayTotal = getDayTotalMl(state, dk);
+    const dayChecks = getDayUrineChecks(state, dk).filter((c) => !c.hasSupplements);
+    const onlyTransparent =
+      dayChecks.length > 0 && dayChecks.every((c) => c.level === 'transparent');
+    if (dayTotal >= dayGoal && onlyTransparent) {
+      consecutiveTransparentDays++;
+    } else {
+      break;
+    }
+  }
+
+  if (consecutiveTransparentDays >= 3 && state.dailyGoal > 1200) {
+    return {
+      type: 'decrease',
+      currentGoal: state.dailyGoal,
+      suggestedBaseGoal: Math.max(1000, state.dailyGoal - 250)
+    };
+  }
+
+  return null;
+}
+
+export function applyAdaptiveGoalAction(state, action) {
+  const key = dateKey();
+  if (!state.logs[key]) {
+    state.logs[key] = { totalMl: 0, sips: [] };
+  }
+  if (action === 'increase_base') {
+    state.dailyGoal = Math.min(5000, state.dailyGoal + 300);
+    delete state.logs[key].goalOverrideMl;
+    state.logs[key].adaptiveDismissed = true;
+  } else if (action === 'increase_today') {
+    const currentEffective = getEffectiveDailyGoal(state, key);
+    state.logs[key].goalOverrideMl = Math.min(6000, currentEffective + 300);
+    state.logs[key].adaptiveDismissed = true;
+  } else if (action === 'decrease_base') {
+    state.dailyGoal = Math.max(1000, state.dailyGoal - 250);
+    delete state.logs[key].goalOverrideMl;
+    state.logs[key].adaptiveDismissed = true;
+  } else {
+    state.logs[key].adaptiveDismissed = true;
+  }
+  saveData(state);
 }
 
 export function getLevelMeta(levelNum) {
@@ -340,7 +486,7 @@ export function getLast7Days(state) {
       dayShort: weekdays[d.getDay()],
       dateLabel: d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }),
       totalMl,
-      reached: totalMl >= state.dailyGoal,
+      reached: totalMl >= getEffectiveDailyGoal(state, key),
       isToday: i === 0,
       urineCheck
     });

@@ -2650,6 +2650,196 @@ button {
   flex-shrink: 0;
 }
 
+/* ==================== MINI PROMPT & ADAPTIVE GOAL (LIQUID GLASS) ==================== */
+.urine-prompt-banner,
+.urine-followup-banner,
+.adaptive-goal-card {
+  padding: 12px 14px;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.86), rgba(235, 249, 252, 0.72));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 6px 20px rgba(10, 48, 60, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: opacity 0.18s ease, transform 0.18s var(--ease-out);
+}
+
+.urine-prompt-banner.is-closing {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+}
+
+.urine-prompt-banner__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.urine-prompt-banner__text {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.3;
+}
+
+.urine-prompt-no-btn {
+  min-width: 44px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  background: rgba(11, 85, 76, 0.08);
+  color: var(--ink-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  transition: background 0.15s ease, transform 0.12s var(--ease-out);
+}
+
+.urine-prompt-no-btn:hover {
+  background: rgba(11, 85, 76, 0.14);
+}
+
+.urine-prompt-no-btn:active {
+  transform: scale(0.95);
+}
+
+.urine-prompt-dots {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+
+.urine-prompt-dot-btn {
+  min-height: 44px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(11, 85, 76, 0.1);
+  display: grid;
+  place-items: center;
+  transition: transform 0.14s var(--ease-out), box-shadow 0.16s ease;
+}
+
+.urine-prompt-dot-btn:active {
+  transform: scale(0.92);
+}
+
+.urine-prompt-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(8, 36, 44, 0.22);
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.7), 0 2px 5px rgba(8, 36, 44, 0.12);
+}
+
+.urine-followup-banner {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.urine-followup-banner__copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--ink-primary);
+  min-width: 0;
+}
+
+.urine-followup-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-sm {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+}
+
+.urine-supplements-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0 2px;
+  cursor: pointer;
+}
+
+.urine-supplements-text {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  line-height: 1.3;
+}
+
+.adaptive-goal-card {
+  border-color: rgba(42, 209, 188, 0.45);
+  background: linear-gradient(135deg, rgba(240, 253, 250, 0.92), rgba(224, 247, 244, 0.84));
+}
+
+.adaptive-goal-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.adaptive-goal-card__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--primary-mint-soft);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.adaptive-goal-card__icon .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.adaptive-goal-card__msg {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  color: var(--ink-primary);
+}
+
+.adaptive-goal-card__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.adaptive-btn {
+  width: 100%;
+  min-height: 42px;
+  font-size: 0.86rem;
+}
+
+.adaptive-dismiss-btn {
+  align-self: center;
+  min-height: 34px;
+  padding: 4px 14px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  border-radius: var(--radius-full);
+}
+
+.adaptive-dismiss-btn:hover {
+  background: rgba(11, 85, 76, 0.08);
+}
+
 /* ==================== REDUCED MOTION ==================== */
 @media (prefers-reduced-motion: reduce) {
   html {
