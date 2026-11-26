@@ -190,22 +190,17 @@ export function openCustomAmountModal(state, { onAddWater }) {
   const builtinPresets =
     drink.id === 'coca_zero'
       ? [
-          { ml: 330, label: 'Lattina', kind: 'can', drinkId: 'coca_zero' },
-          { ml: 400, label: 'Coca zero media', kind: 'mc_medium', drinkId: 'coca_zero' },
-          { ml: 500, label: 'Coca zero grande', kind: 'mc_large', drinkId: 'coca_zero' },
-          { ml: 135, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'tea' },
           { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass', drinkId: 'water' },
+          { ml: 135, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'tea' },
           { ml: 250, label: 'Bicchiere', kind: 'glass', drinkId: 'water' },
           { ml: 1000, label: 'Bottiglia', kind: 'bottle_large', drinkId: 'water' },
           { ml: 1500, label: 'Caraffa', kind: 'bottle_large', drinkId: 'water' }
         ]
       : drink.id === 'tea'
         ? [
-            { ml: 200, label: 'Tazza', kind: 'mug', drinkId: 'tea' },
-            { ml: 250, label: 'Bicchiere', kind: 'glass', drinkId: 'tea' },
-            { ml: 135, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'tea' },
             { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass', drinkId: 'tea' },
-            { ml: 500, label: 'Bottiglietta', kind: 'bottle_small', drinkId: 'tea' },
+            { ml: 135, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'tea' },
+            { ml: 750, label: 'Borraccia', kind: 'borraccia', drinkId: 'tea' },
             { ml: 1000, label: 'Bottiglia', kind: 'bottle_large', drinkId: 'water' },
             { ml: 1500, label: 'Caraffa', kind: 'bottle_large', drinkId: 'water' }
           ]
@@ -213,9 +208,6 @@ export function openCustomAmountModal(state, { onAddWater }) {
             { ml: 125, label: 'Mezzo bicchiere', kind: 'half_glass', drinkId: 'water' },
             { ml: 135, label: 'Cappuccino', kind: 'cappuccino', drinkId: 'tea' },
             { ml: 200, label: 'Tazza', kind: 'mug', drinkId: 'tea' },
-            { ml: 250, label: 'Bicchiere', kind: 'glass', drinkId: 'water' },
-            { ml: 500, label: 'Bottiglietta', kind: 'bottle_small', drinkId: 'water' },
-            { ml: 750, label: 'Borraccia', kind: 'borraccia', drinkId: 'water' },
             { ml: 1000, label: 'Bottiglia', kind: 'bottle_large', drinkId: 'water' },
             { ml: 1500, label: 'Caraffa', kind: 'bottle_large', drinkId: 'water' }
           ];
