@@ -140,7 +140,7 @@ export function renderEvolutionCardsHtml(state, prog) {
               : ''
         }
         <div class="mascot-card__preview">
-          ${renderMascotSVG(lvl.level, unlocked ? 72 : 35, 'thumb')}
+          ${renderMascotSVG(lvl.level, 75, 'thumb')}
         </div>
         <span class="mascot-card__name">${escapeHtml(lvl.name)}</span>
         <span class="mascot-card__hint">${escapeHtml(statusLabel)}</span>
