@@ -32,104 +32,83 @@ export function getFaceBand(percent) {
   return 'super-thirsty';
 }
 
-export function getFaceMarkup(percent, yOffset = 0) {
-  const y1 = 128 + yOffset;
-  const y2 = 143 + yOffset;
-  const yc = 141 + yOffset;
+export function getFaceMarkup(percent, yOffset = 0, scale = 1.15) {
   const band = getFaceBand(percent);
-  const scaleOriginY = 135 + yOffset;
-  const scaleTransform = `translate(110, ${scaleOriginY}) scale(1.26) translate(-110, ${-scaleOriginY})`;
-
-  // Halo outline keeps every kawaii expression crisp over both empty glass and dark liquid
-  const haloAttr = 'paint-order="stroke" stroke="rgba(248, 253, 253, 0.88)" stroke-width="5.5" stroke-linejoin="round"';
-  const haloStroke = 'rgba(248, 253, 253, 0.88)';
+  const cy = 135 + yOffset;
+  let inner = '';
 
   if (band === 'celebrate') {
-    return `
-      <g class="mascot-face mascot-face--celebrate" transform="${scaleTransform}">
-        <path d="M56 ${y2 + 6} L58 ${y2 + 11} L63 ${y2 + 13} L58 ${y2 + 15} L56 ${y2 + 20} L54 ${y2 + 15} L49 ${y2 + 13} L54 ${y2 + 11} Z" fill="#7fd4f7"/>
-        <path d="M161 ${y1 - 22} L163.5 ${y1 - 15} L170.5 ${y1 - 12.5} L163.5 ${y1 - 10} L161 ${y1 - 3} L158.5 ${y1 - 10} L151.5 ${y1 - 12.5} L158.5 ${y1 - 15} Z" fill="#7fd4f7"/>
-        <path d="M172 ${y1 - 7} L173.5 ${y1 - 3} L177.5 ${y1 - 1.5} L173.5 ${y1} L172 ${y1 + 4} L170.5 ${y1} L166.5 ${y1 - 1.5} L170.5 ${y1 - 3} Z" fill="#7fd4f7"/>
-        <ellipse cx="64" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.82"/>
-        <ellipse cx="156" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.82"/>
-        <path d="M71 ${y1} Q79 ${y1 - 10} 87 ${y1}" fill="none" stroke="${haloStroke}" stroke-width="8.5" stroke-linecap="round"/>
-        <path d="M133 ${y1} Q141 ${y1 - 10} 149 ${y1}" fill="none" stroke="${haloStroke}" stroke-width="8.5" stroke-linecap="round"/>
-        <path d="M71 ${y1} Q79 ${y1 - 10} 87 ${y1}" fill="none" stroke="#08242c" stroke-width="4.4" stroke-linecap="round"/>
-        <path d="M133 ${y1} Q141 ${y1 - 10} 149 ${y1}" fill="none" stroke="#08242c" stroke-width="4.4" stroke-linecap="round"/>
-        <path d="M96 ${y2 - 3} H124 Q123 ${y2 + 14} 110 ${y2 + 14} Q97 ${y2 + 14} 96 ${y2 - 3} Z" fill="#08242c" ${haloAttr}/>
-        <path d="M102 ${y2 + 6} Q110 ${y2 + 2} 118 ${y2 + 6} Q115 ${y2 + 13} 110 ${y2 + 13} Q105 ${y2 + 13} 102 ${y2 + 6} Z" fill="#fb7185"/>
+    inner = `
+      <g class="face-100">
+        <path d="M -28 -6 A 7 7 0 0 1 -14 -6" fill="none" stroke="#2D3142" stroke-width="4.4" stroke-linecap="round"/>
+        <path d="M 14 -6 A 7 7 0 0 1 28 -6" fill="none" stroke="#2D3142" stroke-width="4.4" stroke-linecap="round"/>
+        <ellipse cx="-26" cy="4" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.9"/>
+        <ellipse cx="26" cy="4" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.9"/>
+        <path d="M -11 6 L 11 6 C 11 19, -11 19, -11 6 Z" fill="#7A2E3A" stroke="#2D3142" stroke-width="3.6" stroke-linejoin="round"/>
+        <path d="M -7 12 Q 0 9 7 12 C 6 16, -6 16, -7 12 Z" fill="#FF8A93"/>
+        <path d="M 38 -25 L 40 -19 L 46 -17 L 40 -15 L 38 -9 L 36 -15 L 30 -17 L 36 -19 Z" fill="#7CC6FE"/>
+        <path d="M -36 12 L -34.5 16 L -30.5 17.5 L -34.5 19 L -36 23 L -37.5 19 L -41.5 17.5 L -37.5 16 Z" fill="#7CC6FE"/>
+      </g>
+    `;
+  } else if (band === 'happy') {
+    inner = `
+      <g class="face-75">
+        <circle cx="-21" cy="-7" r="6.2" fill="#2D3142"/>
+        <circle cx="-19" cy="-9" r="2" fill="#FFFFFF"/>
+        <circle cx="21" cy="-7" r="6.2" fill="#2D3142"/>
+        <circle cx="23" cy="-9" r="2" fill="#FFFFFF"/>
+        <ellipse cx="-26" cy="4" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.85"/>
+        <ellipse cx="26" cy="4" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.85"/>
+        <path d="M -7 8 Q 0 15 7 8" fill="none" stroke="#2D3142" stroke-width="4" stroke-linecap="round"/>
+      </g>
+    `;
+  } else if (band === 'neutral') {
+    inner = `
+      <g class="face-50">
+        <circle cx="-21" cy="-7" r="6" fill="#2D3142"/>
+        <circle cx="21" cy="-7" r="6" fill="#2D3142"/>
+        <ellipse cx="-26" cy="4" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.75"/>
+        <ellipse cx="26" cy="4" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.75"/>
+        <line x1="-8" y1="10" x2="8" y2="10" stroke="#2D3142" stroke-width="4" stroke-linecap="round"/>
+      </g>
+    `;
+  } else if (band === 'thirsty') {
+    inner = `
+      <g class="face-25">
+        <path d="M -29 -17 Q -21 -17 -16 -22" fill="none" stroke="#2D3142" stroke-width="4.2" stroke-linecap="round"/>
+        <path d="M 29 -17 Q 21 -17 16 -22" fill="none" stroke="#2D3142" stroke-width="4.2" stroke-linecap="round"/>
+        <circle cx="-21" cy="-7" r="6.2" fill="#2D3142"/>
+        <circle cx="-19" cy="-9" r="2" fill="#FFFFFF"/>
+        <circle cx="21" cy="-7" r="6.2" fill="#2D3142"/>
+        <circle cx="23" cy="-9" r="2" fill="#FFFFFF"/>
+        <ellipse cx="-26" cy="4" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.85"/>
+        <ellipse cx="26" cy="4" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.85"/>
+        <path d="M -7 12 Q 0 7 7 12" fill="none" stroke="#2D3142" stroke-width="4" stroke-linecap="round"/>
+      </g>
+    `;
+  } else {
+    inner = `
+      <g class="face-0">
+        <path d="M -30 -16 Q -21 -16 -16 -23" fill="none" stroke="#2D3142" stroke-width="4.2" stroke-linecap="round"/>
+        <path d="M 30 -16 Q 21 -16 16 -23" fill="none" stroke="#2D3142" stroke-width="4.2" stroke-linecap="round"/>
+        <path d="M -31 -8 L -13 -11 A 9 8 -10 0 1 -31 -8 Z" fill="#FFFFFF" stroke="#2D3142" stroke-width="3.6" stroke-linejoin="round"/>
+        <circle cx="-22" cy="-8" r="3.6" fill="#2D3142"/>
+        <line x1="-32" y1="-8" x2="-12" y2="-11" stroke="#2D3142" stroke-width="4.4" stroke-linecap="round"/>
+        <path d="M 13 -11 L 31 -8 A 9 8 10 0 1 13 -11 Z" fill="#FFFFFF" stroke="#2D3142" stroke-width="3.6" stroke-linejoin="round"/>
+        <circle cx="22" cy="-8" r="3.6" fill="#2D3142"/>
+        <line x1="12" y1="-11" x2="32" y2="-8" stroke="#2D3142" stroke-width="4.4" stroke-linecap="round"/>
+        <ellipse cx="-26" cy="3" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.85"/>
+        <ellipse cx="26" cy="3" rx="8.5" ry="4.5" fill="#FF9AA2" opacity="0.85"/>
+        <path d="M -12 13 C -12 4, 12 4, 12 13 C 12 16, -12 16, -12 13 Z" fill="#2D3142"/>
+        <path d="M -6.5 12 L -6.5 21 A 6.5 6.5 0 0 0 6.5 21 L 6.5 12 Z" fill="#FF8A93" stroke="#2D3142" stroke-width="3.4" stroke-linejoin="round"/>
+        <line x1="0" y1="13" x2="0" y2="19" stroke="#2D3142" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M 35 -27 C 35 -27 41 -18 41 -14 A 6 6 0 1 1 29 -14 C 29 -18 35 -27 35 -27 Z" fill="#8ECAE6"/>
+        <ellipse cx="37.5" cy="-14" rx="1.4" ry="3" fill="#FFFFFF" opacity="0.75"/>
       </g>
     `;
   }
 
-  if (band === 'happy') {
-    return `
-      <g class="mascot-face mascot-face--happy" transform="${scaleTransform}">
-        <ellipse cx="64" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.68"/>
-        <ellipse cx="156" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.68"/>
-        <circle cx="79" cy="${y1}" r="6.5" fill="#08242c" ${haloAttr}/>
-        <circle cx="141" cy="${y1}" r="6.5" fill="#08242c" ${haloAttr}/>
-        <circle cx="76.6" cy="${y1 - 2.3}" r="2.2" fill="#ffffff"/>
-        <circle cx="138.6" cy="${y1 - 2.3}" r="2.2" fill="#ffffff"/>
-        <path d="M102 ${y2 - 1} Q110 ${y2 + 7} 118 ${y2 - 1}" fill="none" stroke="${haloStroke}" stroke-width="7.8" stroke-linecap="round"/>
-        <path d="M102 ${y2 - 1} Q110 ${y2 + 7} 118 ${y2 - 1}" fill="none" stroke="#08242c" stroke-width="4" stroke-linecap="round"/>
-      </g>
-    `;
-  }
-
-  if (band === 'neutral') {
-    return `
-      <g class="mascot-face mascot-face--neutral" transform="${scaleTransform}">
-        <ellipse cx="64" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.58"/>
-        <ellipse cx="156" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.58"/>
-        <circle cx="79" cy="${y1}" r="6.5" fill="#08242c" ${haloAttr}/>
-        <circle cx="141" cy="${y1}" r="6.5" fill="#08242c" ${haloAttr}/>
-        <path d="M99 ${y2 + 2} L121 ${y2 + 2}" fill="none" stroke="${haloStroke}" stroke-width="7.8" stroke-linecap="round"/>
-        <path d="M99 ${y2 + 2} L121 ${y2 + 2}" fill="none" stroke="#08242c" stroke-width="4" stroke-linecap="round"/>
-      </g>
-    `;
-  }
-
-  if (band === 'thirsty') {
-    return `
-      <g class="mascot-face mascot-face--thirsty" transform="${scaleTransform}">
-        <ellipse cx="64" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.65"/>
-        <ellipse cx="156" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.65"/>
-        <path d="M70 ${y1 - 13} Q78 ${y1 - 11} 85 ${y1 - 17}" fill="none" stroke="${haloStroke}" stroke-width="6.8" stroke-linecap="round"/>
-        <path d="M135 ${y1 - 17} Q142 ${y1 - 11} 150 ${y1 - 13}" fill="none" stroke="${haloStroke}" stroke-width="6.8" stroke-linecap="round"/>
-        <path d="M70 ${y1 - 13} Q78 ${y1 - 11} 85 ${y1 - 17}" fill="none" stroke="#08242c" stroke-width="3.6" stroke-linecap="round"/>
-        <path d="M135 ${y1 - 17} Q142 ${y1 - 11} 150 ${y1 - 13}" fill="none" stroke="#08242c" stroke-width="3.6" stroke-linecap="round"/>
-        <circle cx="79" cy="${y1}" r="6.5" fill="#08242c" ${haloAttr}/>
-        <circle cx="141" cy="${y1}" r="6.5" fill="#08242c" ${haloAttr}/>
-        <circle cx="76.6" cy="${y1 - 2.3}" r="2.2" fill="#ffffff"/>
-        <circle cx="138.6" cy="${y1 - 2.3}" r="2.2" fill="#ffffff"/>
-        <path d="M101 ${y2 + 5} Q110 ${y2 - 2} 119 ${y2 + 5}" fill="none" stroke="${haloStroke}" stroke-width="7.8" stroke-linecap="round"/>
-        <path d="M101 ${y2 + 5} Q110 ${y2 - 2} 119 ${y2 + 5}" fill="none" stroke="#08242c" stroke-width="4" stroke-linecap="round"/>
-      </g>
-    `;
-  }
-
-  return `
-    <g class="mascot-face mascot-face--super-thirsty" transform="${scaleTransform}">
-      <path d="M167 ${y1 - 35} C167 ${y1 - 35} 173 ${y1 - 25} 173 ${y1 - 21} A6 6 0 1 1 161 ${y1 - 21} C161 ${y1 - 25} 167 ${y1 - 35} 167 ${y1 - 35} Z" fill="#7fd4f7"/>
-      <circle cx="165" cy="${y1 - 21}" r="1.5" fill="#ffffff" opacity="0.85"/>
-      <ellipse cx="64" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.72"/>
-      <ellipse cx="156" cy="${yc}" rx="8.5" ry="4.5" fill="#fb8a7a" opacity="0.72"/>
-      <path d="M69 ${y1 - 14} Q78 ${y1 - 12} 86 ${y1 - 18}" fill="none" stroke="${haloStroke}" stroke-width="6.8" stroke-linecap="round"/>
-      <path d="M134 ${y1 - 18} Q142 ${y1 - 12} 151 ${y1 - 14}" fill="none" stroke="${haloStroke}" stroke-width="6.8" stroke-linecap="round"/>
-      <path d="M69 ${y1 - 14} Q78 ${y1 - 12} 86 ${y1 - 18}" fill="none" stroke="#08242c" stroke-width="3.6" stroke-linecap="round"/>
-      <path d="M134 ${y1 - 18} Q142 ${y1 - 12} 151 ${y1 - 14}" fill="none" stroke="#08242c" stroke-width="3.6" stroke-linecap="round"/>
-      <path d="M70 ${y1 - 2} H88 A9 8 0 0 1 70 ${y1 - 2} Z" fill="#ffffff" stroke="#08242c" stroke-width="3.2" stroke-linejoin="round" ${haloAttr}/>
-      <path d="M132 ${y1 - 2} H150 A9 8 0 0 1 132 ${y1 - 2} Z" fill="#ffffff" stroke="#08242c" stroke-width="3.2" stroke-linejoin="round" ${haloAttr}/>
-      <path d="M74 ${y1 - 2} H84 A5 5 0 0 1 74 ${y1 - 2} Z" fill="#08242c"/>
-      <path d="M136 ${y1 - 2} H146 A5 5 0 0 1 136 ${y1 - 2} Z" fill="#08242c"/>
-      <path d="M69 ${y1 - 2} H89" fill="none" stroke="#08242c" stroke-width="3.6" stroke-linecap="round"/>
-      <path d="M131 ${y1 - 2} H151" fill="none" stroke="#08242c" stroke-width="3.6" stroke-linecap="round"/>
-      <path d="M97 ${y2 + 6} Q110 ${y2 - 5} 123 ${y2 + 6} Q122 ${y2 + 10} 118 ${y2 + 8} Q110 ${y2 + 4} 102 ${y2 + 8} Q98 ${y2 + 10} 97 ${y2 + 6} Z" fill="#08242c" ${haloAttr}/>
-      <path d="M104 ${y2 + 5} H116 V${y2 + 13} A6 6 0 0 1 104 ${y2 + 13} Z" fill="#fb7185" stroke="#08242c" stroke-width="2.8" stroke-linejoin="round"/>
-      <path d="M110 ${y2 + 6} V${y2 + 13}" stroke="#08242c" stroke-width="2" stroke-linecap="round"/>
-    </g>
-  `;
+  return `<g class="mascot-face mascot-face--${band}" transform="translate(110, ${cy}) scale(${scale})">${inner}</g>`;
 }
 
 function getContainerConfig(mascotId) {
