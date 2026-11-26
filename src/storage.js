@@ -18,6 +18,14 @@ const VALID_UNITS = new Set(['ml', 'oz']);
 const VALID_DRINKS = new Set(['water', 'tea', 'infusion', 'coca_zero']);
 const VALID_ACTIVITIES = new Set(['light', 'moderate', 'active']);
 const VALID_INTERVALS = new Set([60, 90, 120]);
+const VALID_URINE_CHECKS = new Set([
+  'transparent',
+  'pale_straw',
+  'light_yellow',
+  'dark_yellow',
+  'amber',
+  'brown'
+]);
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -91,6 +99,18 @@ export function createDefaultData() {
   };
 }
 
+function sanitizeUrineCheck(rawCheck) {
+  if (!isPlainObject(rawCheck) || !VALID_URINE_CHECKS.has(rawCheck.id)) return null;
+  const label = typeof rawCheck.label === 'string' && rawCheck.label.trim()
+    ? rawCheck.label.trim().slice(0, 40)
+    : rawCheck.id;
+  const timestamp =
+    Number.isFinite(Number(rawCheck.timestamp)) && Number(rawCheck.timestamp) > 0
+      ? Number(rawCheck.timestamp)
+      : Date.now();
+  return { id: rawCheck.id, label, timestamp };
+}
+
 function sanitizeLoadedData(raw) {
   const defaults = createDefaultData();
   if (!isPlainObject(raw)) return defaults;
@@ -119,7 +139,8 @@ function sanitizeLoadedData(raw) {
         if (cleanSip) sips.push(cleanSip);
       }
       const totalMl = sips.reduce((sum, s) => sum + (s.effectiveMl ?? s.amountMl), 0);
-      logs[k] = { totalMl, sips };
+      const urineCheck = sanitizeUrineCheck(dayVal.urineCheck);
+      logs[k] = urineCheck ? { totalMl, sips, urineCheck } : { totalMl, sips };
     }
   }
 

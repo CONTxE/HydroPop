@@ -16,6 +16,69 @@ export const DRINK_TYPES = [
   { id: 'coca_zero', label: 'Coca Zero', detail: 'Bibita senza zuccheri', factor: 0.85, icon: 'local_drink', tone: 'neutral' }
 ];
 
+export const URINE_CHECK_LEVELS = [
+  {
+    id: 'transparent',
+    name: 'Quasi trasparente',
+    status: 'Troppo diluita',
+    color: '#F2F9FC',
+    description: 'Hai bevuto più del necessario. Rallenta un po\' per non diluire i sali minerali.',
+    actionMl: 0,
+    actionLabel: 'Salva check',
+    facePercent: 100
+  },
+  {
+    id: 'pale_straw',
+    name: 'Giallo paglierino',
+    status: 'Ideale',
+    color: '#FCF6BD',
+    description: 'Perfetto! Sei esattamente al livello ottimale di idratazione.',
+    actionMl: 0,
+    actionLabel: 'Salva check',
+    facePercent: 100
+  },
+  {
+    id: 'light_yellow',
+    name: 'Giallo chiaro',
+    status: 'Buona',
+    color: '#FAE48B',
+    description: 'Tutto nella norma, mantieni questo ritmo durante la giornata.',
+    actionMl: 0,
+    actionLabel: 'Salva check',
+    facePercent: 80
+  },
+  {
+    id: 'dark_yellow',
+    name: 'Giallo carico',
+    status: 'Bevi ora',
+    color: '#F4C444',
+    description: 'Il corpo sta risparmiando acqua: bevi un bicchiere adesso.',
+    actionMl: 250,
+    actionLabel: '+250 ml subito',
+    facePercent: 55
+  },
+  {
+    id: 'amber',
+    name: 'Ambra / Miele',
+    status: 'Disidratato',
+    color: '#E29432',
+    description: 'Sei nettamente indietro con i liquidi: reintegra subito.',
+    actionMl: 500,
+    actionLabel: '+500 ml subito',
+    facePercent: 25
+  },
+  {
+    id: 'brown',
+    name: 'Scuro / Brunastro',
+    status: 'Allarme disidratazione',
+    color: '#B06526',
+    description: 'Disidratazione forte. Bevi acqua gradualmente e consulta un medico se il colore persiste.',
+    actionMl: 500,
+    actionLabel: '+500 ml subito',
+    facePercent: 0
+  }
+];
+
 export const EVOLUTION_LEVELS = [
   {
     level: 0,
@@ -69,6 +132,37 @@ export const EVOLUTION_LEVELS = [
 
 export function getDrinkMeta(drinkId) {
   return DRINK_TYPES.find((d) => d.id === drinkId) || DRINK_TYPES[0];
+}
+
+export function getUrineCheckMeta(checkId) {
+  return URINE_CHECK_LEVELS.find((c) => c.id === checkId) || URINE_CHECK_LEVELS[2];
+}
+
+export function getDayUrineCheck(state, key = dateKey()) {
+  const entry = state.logs[key];
+  if (!entry || !entry.urineCheck) return null;
+  const meta = getUrineCheckMeta(entry.urineCheck.id);
+  return {
+    ...meta,
+    label: entry.urineCheck.label || meta.name,
+    timestamp: entry.urineCheck.timestamp
+  };
+}
+
+export function saveUrineCheck(state, checkId) {
+  syncDayRollover(state);
+  const key = dateKey();
+  const meta = getUrineCheckMeta(checkId);
+  if (!state.logs[key]) {
+    state.logs[key] = { totalMl: 0, sips: [] };
+  }
+  state.logs[key].urineCheck = {
+    id: meta.id,
+    label: meta.name,
+    timestamp: Date.now()
+  };
+  saveData(state);
+  return getDayUrineCheck(state, key);
 }
 
 export function getLevelMeta(levelNum) {
@@ -240,13 +334,15 @@ export function getLast7Days(state) {
     d.setDate(today.getDate() - i);
     const key = dateKey(d);
     const totalMl = getDayTotalMl(state, key);
+    const urineCheck = getDayUrineCheck(state, key);
     days.push({
       key,
       dayShort: weekdays[d.getDay()],
       dateLabel: d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }),
       totalMl,
       reached: totalMl >= state.dailyGoal,
-      isToday: i === 0
+      isToday: i === 0,
+      urineCheck
     });
   }
   return days;

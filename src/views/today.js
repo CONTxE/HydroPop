@@ -5,6 +5,7 @@ import {
   formatVolume,
   getDayLogs,
   getDayTotalMl,
+  getDayUrineCheck,
   getDrinkMeta,
   getLevelMeta,
   getProgressionStats,
@@ -31,6 +32,7 @@ function computeTodayMetrics(state) {
   const streak = calculateStreak(state);
   const lastLog = todayLogs[todayLogs.length - 1] || null;
   const selectedDrink = getDrinkMeta(state.settings.selectedDrink);
+  const todayCheck = getDayUrineCheck(state);
   const prog = getProgressionStats(state);
   const activeLvl = getLevelMeta(state.selectedMascot);
 
@@ -60,6 +62,7 @@ function computeTodayMetrics(state) {
     streak,
     lastLog,
     selectedDrink,
+    todayCheck,
     prog,
     activeLvl,
     levelProgressText,
@@ -197,6 +200,20 @@ export function renderTodayView(mainEl, state, handlers) {
             <span id="today-undo-label">${m.lastLog ? `Annulla (${formatVolume(m.lastLog.effectiveMl, m.unit)})` : 'Annulla ultimo sorso'}</span>
           </button>
         </div>
+
+        <div class="check-trigger-row">
+          <button type="button" class="liquid-check-pill" id="btn-urine-check">
+            <span class="liquid-check-pill__icon" aria-hidden="true">
+              <span class="material-symbols-outlined icon-filled">opacity</span>
+            </span>
+            <span class="liquid-check-pill__label">Check colore</span>
+            ${
+              m.todayCheck
+                ? `<span class="liquid-check-pill__status"><span class="liquid-check-pill__dot" style="background:${m.todayCheck.color}" aria-hidden="true"></span>${escapeHtml(m.todayCheck.status)}</span>`
+                : `<span class="liquid-check-pill__hint">Scala Armstrong</span>`
+            }
+          </button>
+        </div>
       </section>
     </div>
   `;
@@ -204,6 +221,7 @@ export function renderTodayView(mainEl, state, handlers) {
   mainEl.querySelector('#btn-go-goal')?.addEventListener('click', () => handlers.onNavigate('impostazioni'));
   mainEl.querySelector('#btn-open-evolution')?.addEventListener('click', handlers.onOpenEvolution);
   mainEl.querySelector('#btn-xp-evolution')?.addEventListener('click', handlers.onOpenEvolution);
+  mainEl.querySelector('#btn-urine-check')?.addEventListener('click', handlers.onOpenUrineCheck);
 
   const stageEl = mainEl.querySelector('#mascot-stage');
   attachMascotInteractions(stageEl);
@@ -302,6 +320,20 @@ export function updateTodayViewInPlace(mainEl, state, { addedEffectiveMl = 0, ju
     undoLabel.textContent = m.lastLog
       ? `Annulla (${formatVolume(m.lastLog.effectiveMl, m.unit)})`
       : 'Annulla ultimo sorso';
+  }
+
+  const checkBtn = view.querySelector('#btn-urine-check');
+  if (checkBtn) {
+    const statusSlot = checkBtn.querySelector('.liquid-check-pill__status, .liquid-check-pill__hint');
+    if (statusSlot) {
+      if (m.todayCheck) {
+        statusSlot.className = 'liquid-check-pill__status';
+        statusSlot.innerHTML = `<span class="liquid-check-pill__dot" style="background:${m.todayCheck.color}" aria-hidden="true"></span>${escapeHtml(m.todayCheck.status)}`;
+      } else {
+        statusSlot.className = 'liquid-check-pill__hint';
+        statusSlot.textContent = 'Scala Armstrong';
+      }
+    }
   }
 
   // Smooth liquid level transition

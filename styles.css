@@ -2351,6 +2351,305 @@ button {
   font-size: 16px;
 }
 
+/* ==================== CHECK IDRATAZIONE (LIQUID GLASS) ==================== */
+.check-trigger-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 2px;
+}
+
+.liquid-check-pill {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 16px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(235, 249, 252, 0.58));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 14px rgba(10, 48, 60, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-primary);
+  font-size: 0.9rem;
+  font-weight: 700;
+  transition: transform 0.14s var(--ease-out), box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.liquid-check-pill:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(235, 249, 252, 0.76));
+}
+
+.liquid-check-pill:active {
+  transform: scale(0.98);
+}
+
+.liquid-check-pill__icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--primary-mint-soft);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.liquid-check-pill__icon .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.liquid-check-pill__label {
+  flex: 1;
+  text-align: left;
+}
+
+.liquid-check-pill__hint {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.liquid-check-pill__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(11, 85, 76, 0.12);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.liquid-check-pill__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(8, 36, 44, 0.25);
+  flex-shrink: 0;
+}
+
+.urine-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sheet-handle-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 2px 0 6px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.sheet-handle {
+  width: 40px;
+  height: 5px;
+  border-radius: var(--radius-full);
+  background: rgba(11, 85, 76, 0.22);
+}
+
+.urine-swatch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.urine-swatch {
+  position: relative;
+  min-height: 54px;
+  padding: 8px 14px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.45) 0%,
+      rgba(255, 255, 255, 0.12) 48%,
+      rgba(255, 255, 255, 0.05) 100%
+    ),
+    var(--swatch-color);
+  border: 1.5px solid rgba(11, 85, 76, 0.14);
+  box-shadow: 0 3px 10px rgba(8, 36, 44, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: #08242c;
+  transition: transform 0.14s var(--ease-out), box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.urine-swatch.is-dark {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.urine-swatch:active {
+  transform: scale(0.985);
+}
+
+.urine-swatch.is-selected {
+  border-color: #00695c;
+  box-shadow:
+    0 0 0 3px rgba(42, 209, 188, 0.42),
+    0 8px 20px rgba(0, 105, 92, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transform: translateY(-1px);
+}
+
+.urine-swatch.is-dark.is-selected {
+  border-color: #74f7e4;
+}
+
+.urine-swatch__drop {
+  width: 34px;
+  height: 40px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.urine-drop-svg {
+  width: 32px;
+  height: 38px;
+  display: block;
+}
+
+.urine-swatch__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.urine-swatch__name {
+  font-size: 0.9375rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.urine-swatch__status {
+  font-size: 0.78rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.urine-swatch__check {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.88);
+  color: #00695c;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 0.16s ease, transform 0.16s var(--ease-out);
+  flex-shrink: 0;
+}
+
+.urine-swatch__check .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.urine-swatch.is-selected .urine-swatch__check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.urine-feedback-card {
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, rgba(244, 251, 252, 0.94), rgba(232, 246, 248, 0.86));
+  border: 1px solid rgba(11, 85, 76, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.urine-feedback__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.urine-feedback__dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(8, 36, 44, 0.28);
+  flex-shrink: 0;
+}
+
+.urine-feedback__title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.urine-feedback__desc {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+}
+
+.urine-confirm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.urine-disclaimer {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.38;
+  color: var(--ink-secondary);
+  text-align: center;
+  opacity: 0.88;
+}
+
+.bar-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.bar-check-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid rgba(8, 36, 44, 0.28);
+  flex-shrink: 0;
+}
+
+.history-check-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(11, 85, 76, 0.12);
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.history-check-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(8, 36, 44, 0.25);
+  flex-shrink: 0;
+}
+
 /* ==================== REDUCED MOTION ==================== */
 @media (prefers-reduced-motion: reduce) {
   html {

@@ -124,7 +124,10 @@ export function renderHistoryView(mainEl, state, selectedDayKey, handlers) {
                         ${d.isToday && !isEmpty ? '<span class="material-symbols-outlined" aria-hidden="true">water_drop</span>' : ''}
                       </span>
                     </span>
-                    <span class="bar-day">${d.dayShort}</span>
+                    <span class="bar-day">
+                      ${d.dayShort}
+                      ${d.urineCheck ? `<span class="bar-check-dot" style="background:${d.urineCheck.color}" title="Check: ${escapeHtml(d.urineCheck.label)}"></span>` : ''}
+                    </span>
                   </button>
                 `;
               })
@@ -178,6 +181,16 @@ export function renderHistoryView(mainEl, state, selectedDayKey, handlers) {
           <h3 class="section-heading">${selectedDay.isToday ? 'Registro di oggi' : `Registro del ${escapeHtml(selectedDay.dateLabel)}`}</h3>
           <span class="sips-count tabular-num">${selectedLogs.length} ${selectedLogs.length === 1 ? 'bevuta' : 'bevute'}</span>
         </div>
+        ${
+          selectedDay.urineCheck
+            ? `
+              <div class="history-check-pill">
+                <span class="history-check-dot" style="background:${selectedDay.urineCheck.color}" aria-hidden="true"></span>
+                <span>Check idratazione: <strong>${escapeHtml(selectedDay.urineCheck.label)}</strong> · ${escapeHtml(selectedDay.urineCheck.status)}</span>
+              </div>
+            `
+            : ''
+        }
 
         <div class="log-list">
           ${

@@ -1,15 +1,18 @@
 import {
   EVOLUTION_LEVELS,
+  URINE_CHECK_LEVELS,
   calculateSmartGoal,
   formatVolume,
+  getDayUrineCheck,
   getDrinkMeta,
   getLevelMeta,
   getProgressionStats,
+  getUrineCheckMeta,
   resetData,
   saveData,
   syncLevelUnlocks
 } from '../state.js';
-import { renderMascotSVG } from '../mascots.js';
+import { getFaceMarkup, renderMascotSVG } from '../mascots.js';
 import { escapeHtml } from '../utils/format.js';
 import { showToast } from './toast.js';
 
@@ -433,6 +436,168 @@ export function openLifestyleModal(state, { onUpdated }) {
       });
     },
     { labelledBy: 'modal-title-lifestyle' }
+  );
+}
+
+function renderCheckDropSvg(level) {
+  const uid = `chk-${level.id}`;
+  return `
+    <svg class="urine-drop-svg" viewBox="0 0 220 260" aria-hidden="true">
+      <defs>
+        <linearGradient id="drop-grad-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+          <stop offset="35%" stop-color="${level.color}" stop-opacity="0.96"/>
+          <stop offset="100%" stop-color="${level.color}" stop-opacity="1"/>
+        </linearGradient>
+      </defs>
+      <path d="M110 20 C110 20 184 108 184 162 C184 206 151 242 110 242 C69 242 36 206 36 162 C36 108 110 20 110 20 Z" fill="url(#drop-grad-${uid})" stroke="rgba(11, 85, 76, 0.28)" stroke-width="5"/>
+      <path d="M64 118 Q50 154 62 192" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round" opacity="0.65" fill="none"/>
+      <g>${getFaceMarkup(level.facePercent, 18)}</g>
+    </svg>
+  `;
+}
+
+function bindSheetSwipeToClose(sheet, handle) {
+  if (!sheet || !handle) return;
+  let startY = 0;
+  let deltaY = 0;
+  let dragging = false;
+
+  handle.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    startY = e.clientY;
+    deltaY = 0;
+    sheet.style.transition = 'none';
+    handle.setPointerCapture?.(e.pointerId);
+  });
+
+  handle.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    deltaY = Math.max(0, e.clientY - startY);
+    sheet.style.transform = `translateY(${deltaY}px)`;
+  });
+
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    sheet.style.transition = '';
+    if (deltaY > 75) {
+      sheet.style.transform = '';
+      closeModal();
+    } else {
+      sheet.style.transform = '';
+    }
+  };
+
+  handle.addEventListener('pointerup', endDrag);
+  handle.addEventListener('pointercancel', endDrag);
+}
+
+export function openUrineCheckModal(state, { onConfirm }) {
+  const existingCheck = getDayUrineCheck(state);
+  let selectedId = existingCheck ? existingCheck.id : 'light_yellow';
+
+  const renderFeedback = (lvl) => {
+    const isAction = lvl.actionMl > 0;
+    return `
+      <div class="urine-feedback__top">
+        <span class="urine-feedback__dot" style="background:${lvl.color}" aria-hidden="true"></span>
+        <span class="urine-feedback__title">${escapeHtml(lvl.name)} — ${escapeHtml(lvl.status)}</span>
+      </div>
+      <p class="urine-feedback__desc">${escapeHtml(lvl.description)}</p>
+      <button
+        type="button"
+        class="${isAction ? 'btn-primary' : 'btn-secondary'} btn-full urine-confirm-btn"
+        id="btn-urine-confirm"
+      >
+        <span class="material-symbols-outlined ${isAction ? 'icon-filled' : ''}" aria-hidden="true">${isAction ? 'water_drop' : 'check_circle'}</span>
+        <span>${escapeHtml(lvl.actionLabel)}</span>
+      </button>
+    `;
+  };
+
+  openModal(
+    `
+    <div class="urine-sheet">
+      <div class="sheet-handle-wrap" id="urine-sheet-handle" aria-hidden="true">
+        <div class="sheet-handle"></div>
+      </div>
+
+      <div class="modal-header modal-header--row">
+        <div class="modal-header">
+          <h3 class="headline-md" id="modal-title-urine">Check Idratazione</h3>
+          <p class="muted-sm">Confronta e seleziona il colore</p>
+        </div>
+        <button type="button" class="icon-circle-btn" id="btn-urine-close" aria-label="Chiudi">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="urine-swatch-list" role="radiogroup" aria-label="Scala cromatica idratazione">
+        ${URINE_CHECK_LEVELS.map((lvl) => {
+          const isSelected = lvl.id === selectedId;
+          const isDark = lvl.id === 'brown';
+          return `
+            <button
+              type="button"
+              class="urine-swatch ${isSelected ? 'is-selected' : ''} ${isDark ? 'is-dark' : ''}"
+              style="--swatch-color:${lvl.color}"
+              role="radio"
+              aria-checked="${isSelected}"
+              data-urine-id="${lvl.id}"
+            >
+              <span class="urine-swatch__drop">${renderCheckDropSvg(lvl)}</span>
+              <span class="urine-swatch__text">
+                <span class="urine-swatch__name">${escapeHtml(lvl.name)}</span>
+                <span class="urine-swatch__status">${escapeHtml(lvl.status)}</span>
+              </span>
+              <span class="urine-swatch__check" aria-hidden="true">
+                <span class="material-symbols-outlined icon-filled">check</span>
+              </span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="urine-feedback-card" id="urine-feedback-card">
+        ${renderFeedback(getUrineCheckMeta(selectedId))}
+      </div>
+
+      <p class="urine-disclaimer">
+        Nota: multivitaminici (vitamine del gruppo B), integratori o alcuni alimenti possono alterare il colore naturale.
+      </p>
+    </div>
+    `,
+    (sheet) => {
+      bindSheetSwipeToClose(sheet, sheet.querySelector('#urine-sheet-handle'));
+      sheet.querySelector('#btn-urine-close')?.addEventListener('click', closeModal);
+
+      const feedbackCard = sheet.querySelector('#urine-feedback-card');
+      const bindConfirm = () => {
+        sheet.querySelector('#btn-urine-confirm')?.addEventListener('click', () => {
+          const level = getUrineCheckMeta(selectedId);
+          closeModal();
+          onConfirm(level);
+        });
+      };
+      bindConfirm();
+
+      sheet.querySelectorAll('[data-urine-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedId = btn.dataset.urineId;
+          sheet.querySelectorAll('[data-urine-id]').forEach((el) => {
+            const active = el.dataset.urineId === selectedId;
+            el.classList.toggle('is-selected', active);
+            el.setAttribute('aria-checked', String(active));
+          });
+          if (feedbackCard) {
+            feedbackCard.innerHTML = renderFeedback(getUrineCheckMeta(selectedId));
+            bindConfirm();
+          }
+        });
+      });
+    },
+    { labelledBy: 'modal-title-urine' }
   );
 }
 

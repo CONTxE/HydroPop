@@ -5,6 +5,7 @@ import {
   getDayTotalMl,
   getDrinkMeta,
   loadData,
+  saveUrineCheck,
   syncDayRollover,
   syncLevelUnlocks,
   undoLastLog
@@ -18,7 +19,8 @@ import {
   openLevelUnlockModal,
   openLifestyleModal,
   openProfileModal,
-  openResetConfirmModal
+  openResetConfirmModal,
+  openUrineCheckModal
 } from './ui/modals.js';
 import { renderTodayView, updateTodayViewInPlace } from './views/today.js';
 import { renderHistoryView } from './views/history.js';
@@ -63,7 +65,7 @@ function setTab(tab) {
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
-function handleAddWater(amountMl, presetLabel) {
+function handleAddWater(amountMl, presetLabel, overrideDrinkId = null) {
   const now = performance.now();
   if (now - lastAddTimestamp < ADD_TAP_COOLDOWN_MS) {
     return;
@@ -71,7 +73,7 @@ function handleAddWater(amountMl, presetLabel) {
   lastAddTimestamp = now;
 
   const prevTotal = getDayTotalMl(state);
-  const drink = getDrinkMeta(state.settings.selectedDrink);
+  const drink = getDrinkMeta(overrideDrinkId || state.settings.selectedDrink);
   const entry = addDrinkLog(state, {
     amountMl,
     drinkId: drink.id,
@@ -148,6 +150,21 @@ function handleOpenEvolution() {
   });
 }
 
+function handleOpenUrineCheck() {
+  openUrineCheckModal(state, {
+    onConfirm: (level) => {
+      saveUrineCheck(state, level.id);
+      if (level.actionMl > 0) {
+        handleAddWater(level.actionMl, `Check: ${level.name}`, 'water');
+      } else {
+        playBloop(Boolean(state.settings.soundEnabled));
+        render();
+        showToast(`Check salvato: ${level.name}`);
+      }
+    }
+  });
+}
+
 function render() {
   if (!mainEl) return;
 
@@ -161,7 +178,8 @@ function render() {
         pulseLiquid(0.95);
         playBloop(Boolean(state.settings.soundEnabled));
       },
-      onOpenCustomAmount: () => openCustomAmountModal(state, { onAddWater: handleAddWater })
+      onOpenCustomAmount: () => openCustomAmountModal(state, { onAddWater: handleAddWater }),
+      onOpenUrineCheck: handleOpenUrineCheck
     });
   } else if (currentTab === 'storico') {
     renderHistoryView(mainEl, state, selectedHistoryDayKey, {
