@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hydropop-v24';
+const CACHE_NAME = 'hydropop-v25';
 const FONT_CACHE_NAME = 'hydropop-fonts-v1';
 const APP_SHELL_ASSETS = [
   './',
@@ -20,6 +20,7 @@ const APP_SHELL_ASSETS = [
   './src/views/history.js',
   './src/views/settings.js',
   './icons/icon.svg',
+  './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
