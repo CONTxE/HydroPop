@@ -28,7 +28,7 @@ export function getFaceBand(percent) {
   if (percent >= 100) return 'celebrate';
   if (percent >= 75) return 'happy';
   if (percent >= 50) return 'neutral';
-  if (percent > 0) return 'thirsty';
+  if (percent >= 25) return 'thirsty';
   return 'super-thirsty';
 }
 
