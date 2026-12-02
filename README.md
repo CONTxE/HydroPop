@@ -2,7 +2,7 @@
 
 A minimalist, tactile daily hydration tracker built as a Progressive Web App (PWA) with a Liquid Glass UI, an evolving companion mascot, and optional cloud synchronization.
 
-🚀 **[Open Live App](https://hydropop-b1685c28z-fleppele-png.vercel.app)** *(Works on iOS, Android, and Desktop)*
+🚀 **[Open Live App](https://hydropopwatertracker.vercel.app)** *(Works on iOS, Android, and Desktop)*
 
 ---
 
@@ -20,7 +20,7 @@ A minimalist, tactile daily hydration tracker built as a Progressive Web App (PW
 ## 📱 Installation
 
 ### Web / iOS / Android (PWA)
-1. Open the **[Live App](https://hydropop-b1685c28z-fleppele-png.vercel.app)** in Safari (iOS) or Chrome (Android/Desktop).
+1. Open the **[Live App](https://hydropopwatertracker.vercel.app)** in Safari (iOS) or Chrome (Android/Desktop).
 2. Tap **Share → Add to Home Screen** (iOS) or **Install App** (Android/Chrome).
 
 ### Android APK
