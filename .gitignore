@@ -5,3 +5,6 @@ Thumbs.db
 node_modules/
 .impeccable/
 *.zip
+
+# Promo material (local only)
+promo/
