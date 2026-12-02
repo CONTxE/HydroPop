@@ -9,7 +9,19 @@ import { dateKey } from './utils/format.js';
 export const STORAGE_KEY = 'hydropop_data_v3';
 export const URINE_SNOOZE_KEY = 'hydropop_urine_snooze_until';
 export const LAST_REMINDER_KEY = 'hydropop_last_reminder_at';
-export const ALL_STORAGE_KEYS = [STORAGE_KEY, URINE_SNOOZE_KEY, LAST_REMINDER_KEY];
+export const ONBOARDING_DONE_KEY = 'hydropop_onboarding_done_v1';
+export const SYNC_META_KEY = 'hydropop_sync_meta_v1';
+export const ALL_STORAGE_KEYS = [
+  STORAGE_KEY,
+  URINE_SNOOZE_KEY,
+  LAST_REMINDER_KEY,
+  ONBOARDING_DONE_KEY,
+  SYNC_META_KEY
+];
+
+export const DEFAULT_PROFILE_NAME = 'Ospite';
+export const MAX_TOMBSTONES = 500;
+export const TOMBSTONE_TTL_MS = 45 * 24 * 60 * 60 * 1000;
 
 export const VALID_UNITS = new Set(['ml', 'oz']);
 export const VALID_ACTIVITIES = new Set(['light', 'moderate', 'active']);
@@ -142,13 +154,14 @@ function sanitizeSip(rawSip, idx, clock = defaultClock) {
 }
 
 export function createDefaultData(clock = defaultClock) {
+  const now = clock.now();
   return {
     dailyGoal: 2500,
     logs: {},
     unlockedLevel: 0,
     selectedMascot: 0,
     profile: {
-      name: 'Marco',
+      name: DEFAULT_PROFILE_NAME,
       weightKg: 68,
       activity: 'moderate'
     },
@@ -163,8 +176,16 @@ export function createDefaultData(clock = defaultClock) {
       theme: 'system'
     },
     lastActiveDate: dateKey(clock.date()),
-    lastSavedAt: clock.now(),
-    customPresets: []
+    lastSavedAt: now,
+    customPresets: [],
+    deletedSipIds: {},
+    sectionTimestamps: {
+      profile: now,
+      settings: now,
+      dailyGoal: now,
+      customPresets: now,
+      mascot: now
+    }
   };
 }
 
@@ -244,6 +265,10 @@ export function sanitizeLoadedData(raw, clock = defaultClock) {
       if (dayVal.adaptiveDismissed === true) {
         dayEntry.adaptiveDismissed = true;
       }
+      const dayUpdatedAt = Number(dayVal.updatedAt);
+      if (Number.isFinite(dayUpdatedAt) && dayUpdatedAt > 0) {
+        dayEntry.updatedAt = dayUpdatedAt;
+      }
       logs[k] = dayEntry;
     }
   }
@@ -315,6 +340,17 @@ export function sanitizeLoadedData(raw, clock = defaultClock) {
     }
   }
 
+  const deletedSipIds = sanitizeTombstones(raw.deletedSipIds, clock);
+  const rawTs = isPlainObject(raw.sectionTimestamps) ? raw.sectionTimestamps : {};
+  const validTs = (val) => (Number.isFinite(Number(val)) && Number(val) > 0 ? Number(val) : lastSavedAt);
+  const sectionTimestamps = {
+    profile: validTs(rawTs.profile),
+    settings: validTs(rawTs.settings),
+    dailyGoal: validTs(rawTs.dailyGoal),
+    customPresets: validTs(rawTs.customPresets),
+    mascot: validTs(rawTs.mascot)
+  };
+
   return {
     dailyGoal,
     logs,
@@ -324,16 +360,67 @@ export function sanitizeLoadedData(raw, clock = defaultClock) {
     settings,
     lastActiveDate,
     lastSavedAt,
-    customPresets
+    customPresets,
+    deletedSipIds,
+    sectionTimestamps
   };
 }
 
-export function loadData(storage = createBrowserStorageAdapter(), clock = defaultClock) {
+export function sanitizeTombstones(rawTombstones, clock = defaultClock) {
+  if (!isPlainObject(rawTombstones)) return {};
+  const cutoff = clock.now() - TOMBSTONE_TTL_MS;
+  const entries = [];
+  for (const [id, ts] of Object.entries(rawTombstones)) {
+    const cleanId = typeof id === 'string' ? id.trim().slice(0, 64) : '';
+    const numTs = Number(ts);
+    if (!cleanId || !Number.isFinite(numTs) || numTs <= 0) continue;
+    if (numTs >= cutoff) {
+      entries.push([cleanId, numTs]);
+    }
+  }
+  if (entries.length > MAX_TOMBSTONES) {
+    entries.sort((a, b) => b[1] - a[1]);
+    entries.length = MAX_TOMBSTONES;
+  }
+  const result = {};
+  for (const [id, ts] of entries) {
+    result[id] = ts;
+  }
+  return result;
+}
+
+export function needsOnboarding(storage = createBrowserStorageAdapter()) {
+  const done = storage.getItem(ONBOARDING_DONE_KEY) === '1';
+  if (done) return false;
+  // Utenti esistenti pre-aggiornamento: se hanno già dati salvati in STORAGE_KEY, non forzare onboarding
+  const hasExistingData = Boolean(storage.getItem(STORAGE_KEY));
+  if (hasExistingData) {
+    storage.setItem(ONBOARDING_DONE_KEY, '1');
+    return false;
+  }
+  return true;
+}
+
+export function markOnboardingDone(storage = createBrowserStorageAdapter()) {
+  storage.setItem(ONBOARDING_DONE_KEY, '1');
+}
+
+export function clearOnboardingDone(storage = createBrowserStorageAdapter()) {
+  storage.removeItem(ONBOARDING_DONE_KEY);
+}
+
+export function loadData(
+  storage = createBrowserStorageAdapter(),
+  clock = defaultClock,
+  { persistOnEmpty = true } = {}
+) {
   try {
     const text = storage.getItem(STORAGE_KEY);
     if (!text) {
       const initial = createDefaultData(clock);
-      saveData(initial, storage, clock);
+      if (persistOnEmpty) {
+        saveData(initial, storage, clock);
+      }
       return initial;
     }
     return sanitizeLoadedData(JSON.parse(text), clock);
@@ -346,8 +433,15 @@ export function loadData(storage = createBrowserStorageAdapter(), clock = defaul
  * Persiste lo stato su storage senza sovrascrivere `lastActiveDate`,
  * così il rollover di mezzanotte resta sotto il controllo esclusivo dello store.
  */
-export function saveData(data, storage = createBrowserStorageAdapter(), clock = defaultClock) {
-  data.lastSavedAt = clock.now();
+export function saveData(
+  data,
+  storage = createBrowserStorageAdapter(),
+  clock = defaultClock,
+  { preserveTimestamp = false } = {}
+) {
+  if (!preserveTimestamp || !Number.isFinite(Number(data.lastSavedAt))) {
+    data.lastSavedAt = clock.now();
+  }
   storage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
@@ -357,6 +451,13 @@ export function resetStorage(storage = createBrowserStorageAdapter(), clock = de
   const fresh = createDefaultData(clock);
   saveData(fresh, storage, clock);
   return fresh;
+}
+
+export function wipeAllLocalData(storage = createBrowserStorageAdapter(), clock = defaultClock) {
+  for (const key of ALL_STORAGE_KEYS) {
+    storage.removeItem(key);
+  }
+  return createDefaultData(clock);
 }
 
 export function exportBackupJson(data, clock = defaultClock) {

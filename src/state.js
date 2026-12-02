@@ -1,6 +1,7 @@
 import { getDrinkMeta } from './drinks.js';
 import { dateKey } from './utils/format.js';
 import {
+  DEFAULT_PROFILE_NAME,
   LAST_REMINDER_KEY,
   TIME_RE,
   URINE_SNOOZE_KEY,
@@ -12,10 +13,14 @@ import {
   createSystemClock,
   exportBackupJson as serializeBackupJson,
   loadData,
+  markOnboardingDone,
   parseBackupJson,
   resetStorage,
+  sanitizeLoadedData,
+  sanitizeTombstones,
   saveData,
-  sumEffectiveMl
+  sumEffectiveMl,
+  wipeAllLocalData
 } from './storage.js';
 
 export const GOAL_LIMITS = Object.freeze({
@@ -201,12 +206,48 @@ function getAwakeWindowProgress(settings, nowDate) {
  */
 export function createHydrationStore({
   storage = createBrowserStorageAdapter(),
-  clock = createSystemClock()
+  clock = createSystemClock(),
+  onMutate = null,
+  persistDefaultsOnInit = true
 } = {}) {
-  let state = loadData(storage, clock);
+  let state = loadData(storage, clock, { persistOnEmpty: persistDefaultsOnInit });
+  const mutationListeners = new Set();
+  if (typeof onMutate === 'function') mutationListeners.add(onMutate);
 
   const todayKey = () => dateKey(clock.date());
-  const persist = () => saveData(state, storage, clock);
+
+  function notifyMutation(reason = 'mutation') {
+    for (const listener of mutationListeners) {
+      try {
+        listener({ reason, state });
+      } catch {
+        // Ignore subscriber errors
+      }
+    }
+  }
+
+  function persist({ silent = false, preserveTimestamp = false, reason = 'mutation' } = {}) {
+    saveData(state, storage, clock, { preserveTimestamp });
+    if (!silent) {
+      notifyMutation(reason);
+    }
+  }
+
+  function touchSection(sectionKey) {
+    if (!state.sectionTimestamps || typeof state.sectionTimestamps !== 'object') {
+      state.sectionTimestamps = {};
+    }
+    state.sectionTimestamps[sectionKey] = clock.now();
+  }
+
+  function recordDeletedSip(sipId) {
+    if (!sipId) return;
+    if (!state.deletedSipIds || typeof state.deletedSipIds !== 'object') {
+      state.deletedSipIds = {};
+    }
+    state.deletedSipIds[sipId] = clock.now();
+    state.deletedSipIds = sanitizeTombstones(state.deletedSipIds, clock);
+  }
 
   function ensureDayEntry(key = todayKey()) {
     if (!state.logs[key]) {
@@ -526,7 +567,7 @@ export function createHydrationStore({
 
   function syncDayRollover() {
     if (applyRolloverIfNeeded()) {
-      persist();
+      persist({ reason: 'rollover' });
       return true;
     }
     return false;
@@ -538,7 +579,8 @@ export function createHydrationStore({
     if (stats.unlockedLevel > prevLevel) {
       state.unlockedLevel = stats.unlockedLevel;
       state.selectedMascot = stats.unlockedLevel;
-      persist();
+      touchSection('mascot');
+      persist({ reason: 'level_unlock' });
       return {
         leveledUp: true,
         newLevel: getLevelMeta(stats.unlockedLevel),
@@ -573,8 +615,9 @@ export function createHydrationStore({
     const entry = ensureDayEntry(key);
     entry.sips.push(sip);
     entry.totalMl = sumEffectiveMl(entry.sips);
+    entry.updatedAt = now;
 
-    persist();
+    persist({ reason: 'add_drink' });
     return sip;
   }
 
@@ -585,7 +628,9 @@ export function createHydrationStore({
     if (!day || !day.sips || day.sips.length === 0) return null;
     const removed = day.sips.pop();
     day.totalMl = sumEffectiveMl(day.sips);
-    persist();
+    day.updatedAt = clock.now();
+    recordDeletedSip(removed.id);
+    persist({ reason: 'undo_drink' });
     return removed;
   }
 
@@ -596,14 +641,17 @@ export function createHydrationStore({
     if (idx === -1) return null;
     const [removed] = day.sips.splice(idx, 1);
     day.totalMl = sumEffectiveMl(day.sips);
-    persist();
+    day.updatedAt = clock.now();
+    recordDeletedSip(removed.id);
+    persist({ reason: 'remove_drink' });
     return removed;
   }
 
   function setSelectedDrink(drinkId) {
     applyRolloverIfNeeded();
     state.settings.selectedDrink = getDrinkMeta(drinkId).id;
-    persist();
+    touchSection('settings');
+    persist({ reason: 'settings' });
     return state.settings.selectedDrink;
   }
 
@@ -633,14 +681,16 @@ export function createHydrationStore({
     if (patch.selectedDrink !== undefined) {
       state.settings.selectedDrink = getDrinkMeta(patch.selectedDrink).id;
     }
-    persist();
+    touchSection('settings');
+    persist({ reason: 'settings' });
     return state.settings;
   }
 
   function updateProfile(patch = {}) {
     applyRolloverIfNeeded();
-    if (typeof patch.name === 'string' && patch.name.trim()) {
-      state.profile.name = patch.name.trim().slice(0, 24);
+    if (typeof patch.name === 'string') {
+      const trimmed = patch.name.trim().slice(0, 24);
+      state.profile.name = trimmed || DEFAULT_PROFILE_NAME;
     }
     if (patch.weightKg !== undefined) {
       const w = Number(patch.weightKg);
@@ -651,7 +701,8 @@ export function createHydrationStore({
     if (typeof patch.activity === 'string' && VALID_ACTIVITIES.has(patch.activity)) {
       state.profile.activity = patch.activity;
     }
-    persist();
+    touchSection('profile');
+    persist({ reason: 'profile' });
     return state.profile;
   }
 
@@ -664,7 +715,8 @@ export function createHydrationStore({
       return { ok: false, levelMeta };
     }
     state.selectedMascot = num;
-    persist();
+    touchSection('mascot');
+    persist({ reason: 'mascot' });
     return { ok: true, levelMeta };
   }
 
@@ -675,8 +727,10 @@ export function createHydrationStore({
     const today = todayKey();
     if (state.logs?.[today]) {
       state.logs[today].goalMl = clamped;
+      state.logs[today].updatedAt = clock.now();
     }
-    persist();
+    touchSection('dailyGoal');
+    persist({ reason: 'daily_goal' });
     return clamped;
   }
 
@@ -686,6 +740,7 @@ export function createHydrationStore({
     const act = VALID_ACTIVITIES.has(activity) ? activity : state.profile.activity;
     state.profile.weightKg = w;
     state.profile.activity = act;
+    touchSection('profile');
     const smartGoal = calculateSmartGoal(w, act);
     setBaseDailyGoal(smartGoal);
     const unlockResult = syncLevelUnlocks();
@@ -701,7 +756,8 @@ export function createHydrationStore({
     } else {
       entry.intensityBonusMl = bonusMl;
     }
-    persist();
+    entry.updatedAt = clock.now();
+    persist({ reason: 'intensity_bonus' });
     return hasTodayIntensityBonus(key);
   }
 
@@ -711,15 +767,17 @@ export function createHydrationStore({
     const meta = getUrineCheckMeta(checkId);
     const entry = ensureDayEntry(key);
     const checks = getDayUrineChecks(key).slice();
+    const now = clock.now();
     checks.push({
       level: meta.id,
       label: meta.name,
-      timestamp: clock.now(),
+      timestamp: now,
       hasSupplements: Boolean(hasSupplements)
     });
     entry.urineChecks = checks;
+    entry.updatedAt = now;
     delete entry.urineCheck;
-    persist();
+    persist({ reason: 'urine_check' });
     return getDayUrineCheck(key);
   }
 
@@ -731,11 +789,13 @@ export function createHydrationStore({
     applyRolloverIfNeeded();
     const key = todayKey();
     const entry = ensureDayEntry(key);
+    const now = clock.now();
     if (action === 'increase_base') {
       state.dailyGoal = Math.min(GOAL_LIMITS.MAX_BASE, state.dailyGoal + 300);
       entry.goalMl = state.dailyGoal;
       delete entry.goalOverrideMl;
       entry.adaptiveDismissed = true;
+      touchSection('dailyGoal');
     } else if (action === 'increase_today') {
       const currentBase = entry.goalOverrideMl || entry.goalMl || state.dailyGoal;
       entry.goalOverrideMl = Math.min(GOAL_LIMITS.MAX_EFFECTIVE, currentBase + 300);
@@ -745,10 +805,12 @@ export function createHydrationStore({
       entry.goalMl = state.dailyGoal;
       delete entry.goalOverrideMl;
       entry.adaptiveDismissed = true;
+      touchSection('dailyGoal');
     } else {
       entry.adaptiveDismissed = true;
     }
-    persist();
+    entry.updatedAt = now;
+    persist({ reason: 'adaptive_goal' });
   }
 
   function saveCustomPreset({ label, ml, drinkId }) {
@@ -774,7 +836,8 @@ export function createHydrationStore({
     }
     state.customPresets.unshift(entry);
     state.customPresets = state.customPresets.slice(0, 12);
-    persist();
+    touchSection('customPresets');
+    persist({ reason: 'custom_presets' });
     return entry;
   }
 
@@ -782,7 +845,8 @@ export function createHydrationStore({
     applyRolloverIfNeeded();
     if (!Array.isArray(state.customPresets)) return;
     state.customPresets = state.customPresets.filter((p) => p.id !== presetId);
-    persist();
+    touchSection('customPresets');
+    persist({ reason: 'custom_presets' });
   }
 
   function consumeSmartReminderIfDue() {
@@ -809,14 +873,69 @@ export function createHydrationStore({
     applyRolloverIfNeeded();
     const unlockResult = syncLevelUnlocks();
     if (!unlockResult.leveledUp) {
-      persist();
+      persist({ reason: 'import_backup' });
     }
+    return state;
+  }
+
+  function replaceState(nextRaw, { fromCloud = false, silent = fromCloud } = {}) {
+    state = sanitizeLoadedData(nextRaw, clock);
+    applyRolloverIfNeeded();
+    const stats = getProgressionStats();
+    if (stats.unlockedLevel > (state.unlockedLevel || 0)) {
+      state.unlockedLevel = stats.unlockedLevel;
+    }
+    persist({
+      silent,
+      preserveTimestamp: fromCloud,
+      reason: fromCloud ? 'cloud_pull' : 'replace_state'
+    });
+    return state;
+  }
+
+  function completeOnboarding({ name, weightKg, activity, dailyGoal, theme } = {}) {
+    applyRolloverIfNeeded();
+    const cleanName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 24) : DEFAULT_PROFILE_NAME;
+    const w = Number.isFinite(Number(weightKg))
+      ? Math.min(160, Math.max(35, Math.round(Number(weightKg))))
+      : state.profile.weightKg;
+    const act = VALID_ACTIVITIES.has(activity) ? activity : state.profile.activity;
+    const goal = Number.isFinite(Number(dailyGoal))
+      ? Math.min(GOAL_LIMITS.MAX_BASE, Math.max(GOAL_LIMITS.MIN_BASE, Math.round(Number(dailyGoal))))
+      : calculateSmartGoal(w, act);
+    const nextTheme = VALID_THEMES.has(theme) ? theme : state.settings.theme;
+
+    state.profile = { name: cleanName, weightKg: w, activity: act };
+    state.dailyGoal = goal;
+    state.settings.theme = nextTheme;
+    const today = todayKey();
+    if (state.logs?.[today]) {
+      state.logs[today].goalMl = goal;
+      state.logs[today].updatedAt = clock.now();
+    }
+    touchSection('profile');
+    touchSection('dailyGoal');
+    touchSection('settings');
+    markOnboardingDone(storage);
+    persist({ reason: 'onboarding' });
     return state;
   }
 
   function reset() {
     state = resetStorage(storage, clock);
+    notifyMutation('reset');
     return state;
+  }
+
+  function wipeForLogout() {
+    state = wipeAllLocalData(storage, clock);
+    return state;
+  }
+
+  function subscribeMutations(fn) {
+    if (typeof fn !== 'function') return () => {};
+    mutationListeners.add(fn);
+    return () => mutationListeners.delete(fn);
   }
 
   return {
@@ -857,6 +976,10 @@ export function createHydrationStore({
     consumeSmartReminderIfDue,
     exportBackupJson,
     importBackupJson,
-    reset
+    replaceState,
+    completeOnboarding,
+    reset,
+    wipeForLogout,
+    subscribeMutations
   };
 }

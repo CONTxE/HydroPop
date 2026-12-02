@@ -3,19 +3,27 @@ import {
   createHydrationStore,
   getUrineCheckMeta
 } from './state.js';
+import { createBrowserStorageAdapter, needsOnboarding } from './storage.js';
+import { createCloudSyncManager } from './cloudSync.js';
 import { formatVolume } from './utils/format.js';
 import { playBloop, playGoalCelebration, playLevelUp, playUndoTick } from './audio.js';
 import { initLiquidPhysics, pulseLiquid, requestMotionPermissionIfNeeded, setPhysicsActive } from './physics.js';
 import { showToast } from './ui/toast.js';
 import {
+  openAuthModal,
   openCustomAmountModal,
+  openDeleteAccountModal,
   openEvolutionModal,
   openLevelUnlockModal,
   openLifestyleModal,
+  openLogoutConfirmModal,
+  openPasswordRecoveryModal,
+  openPrivacyPolicyModal,
   openProfileModal,
   openResetConfirmModal,
   openUrineCheckModal
 } from './ui/modals.js';
+import { renderOnboardingView } from './views/onboarding.js';
 import {
   dismissUrinePromptBanner,
   refreshTodayLastSip,
@@ -26,9 +34,17 @@ import {
 import { renderHistoryView } from './views/history.js';
 import { renderSettingsView } from './views/settings.js';
 
-const store = createHydrationStore();
-store.syncDayRollover();
-store.syncLevelUnlocks();
+const browserStorage = createBrowserStorageAdapter();
+let isOnboardingPending = needsOnboarding(browserStorage);
+
+const store = createHydrationStore({
+  storage: browserStorage,
+  persistDefaultsOnInit: !isOnboardingPending
+});
+if (!isOnboardingPending) {
+  store.syncDayRollover();
+  store.syncLevelUnlocks();
+}
 initLiquidPhysics();
 
 let currentTab = 'oggi';
@@ -65,8 +81,34 @@ darkMediaQuery?.addEventListener?.('change', () => {
 applyTheme();
 
 const mainEl = document.getElementById('app-main');
+const onboardingRootEl = document.getElementById('onboarding-root');
 const headerTitleEl = document.getElementById('header-title');
 const installBtn = document.getElementById('btn-install-pwa');
+
+const cloudSync = createCloudSyncManager({
+  store,
+  storage: browserStorage,
+  onStatusChange: () => {
+    if (!isOnboardingPending && currentTab === 'impostazioni') {
+      render();
+    }
+  },
+  onRemoteDataApplied: () => {
+    selectedHistoryDayKey = store.todayKey();
+    applyTheme(store.getState().settings?.theme || 'system');
+    if (!isOnboardingPending) {
+      render();
+    }
+  },
+  onPasswordRecovery: () => {
+    openPasswordRecoveryModal({
+      onUpdatePassword: async (newPassword) => {
+        await cloudSync.updatePassword(newPassword);
+        showToast('Password aggiornata correttamente');
+      }
+    });
+  }
+});
 
 const TAB_TITLES = {
   oggi: 'Oggi',
@@ -316,8 +358,89 @@ function checkSmartReminder() {
   showToast(`Indietro di ${behindText} sul ritmo di oggi`);
 }
 
+function openAuthFlow({ initialMode = 'login', onboardingPayload = null } = {}) {
+  openAuthModal(
+    {
+      initialMode,
+      initialName: onboardingPayload?.name || store.getState().profile.name
+    },
+    {
+      onSignIn: async ({ email, password }) => {
+        await cloudSync.signIn({ email, password });
+        selectedHistoryDayKey = store.todayKey();
+        historyWeekOffset = 0;
+        applyTheme(store.getState().settings?.theme || 'system');
+        if (isOnboardingPending) {
+          enterAppFromOnboarding();
+        } else {
+          render();
+        }
+        showToast('Accesso effettuato e dati sincronizzati');
+      },
+      onSignUp: async ({ email, password, name }) => {
+        await cloudSync.signUp({
+          email,
+          password,
+          name,
+          beforeInitialSync: onboardingPayload
+            ? () => store.completeOnboarding(onboardingPayload)
+            : null
+        });
+        selectedHistoryDayKey = store.todayKey();
+        historyWeekOffset = 0;
+        applyTheme(store.getState().settings?.theme || 'system');
+        if (isOnboardingPending) {
+          enterAppFromOnboarding();
+        } else {
+          render();
+        }
+        showToast('Account creato! Cloud sync attivo');
+      },
+      onSendReset: (email) => cloudSync.sendPasswordReset(email),
+      onOpenPrivacy: (onBack) => openPrivacyPolicyModal({ onBack })
+    }
+  );
+}
+
+function enterAppFromOnboarding() {
+  isOnboardingPending = false;
+  document.body.classList.remove('is-onboarding');
+  if (onboardingRootEl) {
+    onboardingRootEl.hidden = true;
+    onboardingRootEl.innerHTML = '';
+  }
+  store.syncDayRollover();
+  store.syncLevelUnlocks();
+  applyTheme(store.getState().settings?.theme || 'system');
+  setTab(currentTab);
+}
+
+function showOnboardingScreen() {
+  isOnboardingPending = true;
+  document.body.classList.add('is-onboarding');
+  setPhysicsActive(false);
+  if (!onboardingRootEl) return;
+  onboardingRootEl.hidden = false;
+  renderOnboardingView(onboardingRootEl, {
+    initialState: store.getState(),
+    onThemePreview: (theme) => applyTheme(theme),
+    onCompleteGuest: (payload) => {
+      store.completeOnboarding(payload);
+      applyTheme(store.getState().settings?.theme || 'system');
+      enterAppFromOnboarding();
+      showToast('Tutto pronto! Modalità ospite attiva');
+    },
+    onOpenLogin: () => openAuthFlow({ initialMode: 'login' }),
+    onOpenSignup: (payload) => {
+      applyTheme(payload.theme);
+      openAuthFlow({ initialMode: 'signup', onboardingPayload: payload });
+    },
+    onOpenPrivacy: () => openPrivacyPolicyModal()
+  });
+}
+
 function render() {
-  if (!mainEl) return;
+  if (isOnboardingPending || !mainEl) return;
 
   if (currentTab === 'oggi') {
     renderTodayView(mainEl, store, getTodayHandlers());
@@ -336,9 +459,62 @@ function render() {
     });
   } else {
     renderSettingsView(mainEl, store, {
+      getSyncSnapshot: () => cloudSync.getSnapshot(),
       onRefresh: () => render(),
       onSelectMascot: handleSelectMascot,
       onThemeChange: (theme) => applyTheme(theme),
+      onOpenAuth: (mode = 'login') => openAuthFlow({ initialMode: mode }),
+      onManualSync: async () => {
+        const res = await cloudSync.syncNow({ reason: 'manual' });
+        if (res.ok) {
+          showToast('Dati sincronizzati con il cloud');
+        } else if (res.reason === 'offline') {
+          showToast('Sei offline: le modifiche verranno sincronizzate al ritorno della rete');
+        } else if (res.error) {
+          showToast(res.error, 'error');
+        }
+      },
+      onOpenLogout: () => {
+        const snap = cloudSync.getSnapshot();
+        openLogoutConfirmModal(
+          {
+            email: snap.userEmail,
+            hasPendingChanges: snap.pendingChanges,
+            isOnline: snap.isOnline
+          },
+          {
+            onConfirmLogout: async () => {
+              await cloudSync.logout();
+              currentTab = 'oggi';
+              selectedHistoryDayKey = store.todayKey();
+              historyWeekOffset = 0;
+              pendingQuickRehydrate = null;
+              applyTheme(store.getState().settings.theme);
+              showOnboardingScreen();
+              showToast('Disconnesso. Dati locali rimossi.');
+            }
+          }
+        );
+      },
+      onOpenDeleteAccount: () => {
+        const snap = cloudSync.getSnapshot();
+        openDeleteAccountModal(
+          { email: snap.userEmail, isOnline: snap.isOnline },
+          {
+            onConfirmDelete: async () => {
+              await cloudSync.deleteAccount();
+              currentTab = 'oggi';
+              selectedHistoryDayKey = store.todayKey();
+              historyWeekOffset = 0;
+              pendingQuickRehydrate = null;
+              applyTheme(store.getState().settings.theme);
+              showOnboardingScreen();
+              showToast('Account e dati cloud eliminati definitivamente.');
+            }
+          }
+        );
+      },
+      onOpenPrivacy: () => openPrivacyPolicyModal(),
       onOpenProfile: () =>
         openProfileModal(
           { name: store.getState().profile.name },
@@ -395,6 +571,7 @@ document.querySelectorAll('.nav-item').forEach((btn) => {
 document.getElementById('btn-header-profile')?.addEventListener('click', handleOpenEvolution);
 
 function checkMidnightRollover() {
+  if (isOnboardingPending) return;
   if (store.syncDayRollover()) {
     selectedHistoryDayKey = store.todayKey();
     render();
@@ -402,11 +579,15 @@ function checkMidnightRollover() {
 }
 
 function handleAppForeground() {
+  if (isOnboardingPending) return;
   checkMidnightRollover();
   if (currentTab === 'oggi') {
     refreshTodayOnForeground(mainEl, store, getTodayHandlers());
   }
   checkSmartReminder();
+  if (cloudSync.getSnapshot().hasSessionHint) {
+    cloudSync.syncNow({ reason: 'foreground' });
+  }
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -416,6 +597,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', handleAppForeground);
 
 setInterval(() => {
+  if (isOnboardingPending) return;
   checkMidnightRollover();
   if (currentTab === 'oggi') {
     refreshTodayLastSip(mainEl, store);
@@ -448,20 +630,32 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-setPhysicsActive(true);
-render();
+if (isOnboardingPending) {
+  showOnboardingScreen();
+} else {
+  setPhysicsActive(true);
+  render();
+}
+
+cloudSync.init().then((snap) => {
+  if (snap?.isAuthenticated && isOnboardingPending) {
+    enterAppFromOnboarding();
+  }
+});
 
 // Handle PWA shortcut query (?quickAdd=250 or ?quickAdd=500)
-try {
-  const params = new URLSearchParams(window.location.search);
-  const rawQuick = params.get('quickAdd');
-  if (rawQuick !== null) {
-    const qty = Math.round(Number(rawQuick));
-    if (Number.isFinite(qty) && qty >= 50 && qty <= 2000) {
-      handleAddWater(qty, 'Accesso rapido', 'water');
+if (!isOnboardingPending) {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawQuick = params.get('quickAdd');
+    if (rawQuick !== null) {
+      const qty = Math.round(Number(rawQuick));
+      if (Number.isFinite(qty) && qty >= 50 && qty <= 2000) {
+        handleAddWater(qty, 'Accesso rapido', 'water');
+      }
+      window.history.replaceState({}, '', window.location.pathname + window.location.hash);
     }
-    window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+  } catch {
+    // Ignore invalid URL state
   }
-} catch {
-  // Ignore invalid URL state
 }

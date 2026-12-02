@@ -706,3 +706,529 @@ export function openResetConfirmModal({ onConfirmReset }) {
     { labelledBy: 'modal-title-reset' }
   );
 }
+
+export function openPrivacyPolicyModal({ onBack = null } = {}) {
+  openModal(
+    `
+    <div class="modal-header modal-header--row">
+      <h3 class="headline-md" id="modal-title-privacy">Privacy Policy</h3>
+      <button type="button" class="icon-circle-btn" id="btn-privacy-close" aria-label="Chiudi">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+    </div>
+    <div class="privacy-body">
+      <div class="privacy-block">
+        <h4 class="privacy-block__title">1. Modalità ospite locale</h4>
+        <p class="modal-copy">
+          Senza account, tutti i dati (sorsi, obiettivo giornaliero, peso, check idratazione e preferenze)
+          restano salvati esclusivamente nella memoria locale del dispositivo (<code>localStorage</code>) e non lasciano mai il browser.
+        </p>
+      </div>
+      <div class="privacy-block">
+        <h4 class="privacy-block__title">2. Account &amp; Cloud Sync</h4>
+        <p class="modal-copy">
+          Se scegli di registrarti, la tua email e il documento dei tuoi progressi idrici vengono salvati
+          su <strong>Supabase</strong> al solo scopo di sincronizzare l'app tra telefono, iPad e altri dispositivi.
+          L'accesso è protetto da Row Level Security (RLS): solo il tuo account autenticato può leggere o modificare i tuoi dati.
+        </p>
+      </div>
+      <div class="privacy-block">
+        <h4 class="privacy-block__title">3. Nessun tracciamento</h4>
+        <p class="modal-copy">
+          HydroPop non utilizza pubblicità, cookie di profilazione o servizi di analytics di terze parti,
+          né cede o vende alcun dato personale.
+        </p>
+      </div>
+      <div class="privacy-block">
+        <h4 class="privacy-block__title">4. Esportazione ed eliminazione</h4>
+        <p class="modal-copy">
+          Puoi esportare in ogni momento una copia completa dei tuoi dati in formato JSON dalle Impostazioni,
+          oppure eliminare definitivamente l'account e tutti i dati salvati sul cloud tramite il pulsante
+          <strong>Elimina account e dati</strong>.
+        </p>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-primary btn-full" id="btn-privacy-ok" data-autofocus>
+        ${onBack ? 'Torna indietro' : 'Ho capito'}
+      </button>
+    </div>
+    `,
+    (sheet) => {
+      const dismiss = () => {
+        closeModal();
+        onBack?.();
+      };
+      sheet.querySelector('#btn-privacy-close')?.addEventListener('click', dismiss);
+      sheet.querySelector('#btn-privacy-ok')?.addEventListener('click', dismiss);
+    },
+    { labelledBy: 'modal-title-privacy' }
+  );
+}
+
+export function openAuthModal(
+  { initialMode = 'login', initialEmail = '', initialName = '' } = {},
+  { onSignIn, onSignUp, onSendReset, onOpenPrivacy } = {}
+) {
+  let mode = initialMode === 'signup' || initialMode === 'reset' ? initialMode : 'login';
+  let currentEmail = initialEmail || '';
+  let showPassword = false;
+  let busy = false;
+  let errorMsg = '';
+  let infoMsg = '';
+
+  const renderContent = () => {
+    const isLogin = mode === 'login';
+    const isSignup = mode === 'signup';
+    const isReset = mode === 'reset';
+
+    const titleText = isReset
+      ? 'Recupera password'
+      : isSignup
+        ? 'Crea account'
+        : 'Accedi a HydroPop';
+    const subtitleText = isReset
+      ? 'Ti invieremo un link via email per impostare una nuova password.'
+      : isSignup
+        ? 'Sincronizza i tuoi dati tra telefono e iPad e salva gli eventuali progressi locali.'
+        : 'Accedi per sincronizzare telefono e iPad. I dati locali verranno uniti automaticamente.';
+
+    return `
+      <div class="modal-header modal-header--row">
+        <div class="modal-header">
+          <h3 class="headline-md" id="modal-title-auth">${titleText}</h3>
+        </div>
+        <button type="button" class="icon-circle-btn" id="btn-auth-close" aria-label="Chiudi" ${busy ? 'disabled' : ''}>
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      ${
+        !isReset
+          ? `
+          <div class="segmented segmented--2" role="tablist" aria-label="Modalità account">
+            <button type="button" class="segmented__btn ${isLogin ? 'is-active' : ''}" role="tab" aria-selected="${isLogin}" data-auth-mode="login" ${busy ? 'disabled' : ''}>Accedi</button>
+            <button type="button" class="segmented__btn ${isSignup ? 'is-active' : ''}" role="tab" aria-selected="${isSignup}" data-auth-mode="signup" ${busy ? 'disabled' : ''}>Registrati</button>
+          </div>
+          `
+          : ''
+      }
+
+      <p class="modal-copy">${subtitleText}</p>
+
+      <form class="modal-form" id="form-auth" novalidate>
+        <div class="field-group">
+          <label class="field-label" for="auth-email">Email</label>
+          <input
+            id="auth-email"
+            class="field-input"
+            type="email"
+            inputmode="email"
+            autocomplete="email"
+            placeholder="nome@esempio.com"
+            value="${escapeHtml(currentEmail)}"
+            data-autofocus
+            required
+          />
+        </div>
+
+        ${
+          !isReset
+            ? `
+            <div class="field-group">
+              <div class="field-label-row">
+                <label class="field-label" for="auth-password">Password</label>
+                ${
+                  isLogin
+                    ? `<button type="button" class="text-link-btn" id="btn-auth-forgot" ${busy ? 'disabled' : ''}>Password dimenticata?</button>`
+                    : ''
+                }
+              </div>
+              <div class="password-input-wrap">
+                <input
+                  id="auth-password"
+                  class="field-input field-input--with-action"
+                  type="${showPassword ? 'text' : 'password'}"
+                  autocomplete="${isSignup ? 'new-password' : 'current-password'}"
+                  minlength="6"
+                  placeholder="${isSignup ? 'Almeno 6 caratteri' : 'La tua password'}"
+                  required
+                />
+                <button
+                  type="button"
+                  class="input-trailing-btn"
+                  id="btn-toggle-pw"
+                  aria-label="${showPassword ? 'Nascondi password' : 'Mostra password'}"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">${showPassword ? 'visibility_off' : 'visibility'}</span>
+                </button>
+              </div>
+            </div>
+            `
+            : ''
+        }
+
+        ${errorMsg ? `<div class="auth-alert auth-alert--error" role="alert">${escapeHtml(errorMsg)}</div>` : ''}
+        ${infoMsg ? `<div class="auth-alert auth-alert--info" role="status">${escapeHtml(infoMsg)}</div>` : ''}
+
+        ${
+          isSignup
+            ? `<p class="field-hint">Creando un account accetti la <button type="button" class="text-link-btn" id="btn-auth-privacy">Privacy Policy</button> di HydroPop.</p>`
+            : ''
+        }
+
+        <div class="modal-actions">
+          ${
+            isReset
+              ? `<button type="button" class="btn-secondary" id="btn-auth-back-login" ${busy ? 'disabled' : ''}>Torna al login</button>`
+              : `<button type="button" class="btn-secondary" id="btn-auth-cancel" ${busy ? 'disabled' : ''}>Annulla</button>`
+          }
+          <button type="submit" class="btn-primary" id="btn-auth-submit" ${busy ? 'disabled' : ''}>
+            ${
+              busy
+                ? 'Attendere…'
+                : isReset
+                  ? 'Invia email'
+                  : isSignup
+                    ? 'Crea account'
+                    : 'Accedi'
+            }
+          </button>
+        </div>
+      </form>
+    `;
+  };
+
+  const mount = (sheet) => {
+    sheet.innerHTML = renderContent();
+
+    const emailInput = sheet.querySelector('#auth-email');
+    const pwInput = sheet.querySelector('#auth-password');
+
+    emailInput?.addEventListener('input', () => {
+      currentEmail = emailInput.value;
+      if (errorMsg) {
+        errorMsg = '';
+        sheet.querySelector('.auth-alert--error')?.remove();
+      }
+    });
+
+    pwInput?.addEventListener('input', () => {
+      if (errorMsg) {
+        errorMsg = '';
+        sheet.querySelector('.auth-alert--error')?.remove();
+      }
+    });
+
+    sheet.querySelector('#btn-auth-close')?.addEventListener('click', () => {
+      if (!busy) closeModal();
+    });
+    sheet.querySelector('#btn-auth-cancel')?.addEventListener('click', () => {
+      if (!busy) closeModal();
+    });
+
+    sheet.querySelectorAll('[data-auth-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (busy) return;
+        mode = btn.dataset.authMode;
+        errorMsg = '';
+        infoMsg = '';
+        mount(sheet);
+      });
+    });
+
+    sheet.querySelector('#btn-auth-forgot')?.addEventListener('click', () => {
+      if (busy) return;
+      mode = 'reset';
+      errorMsg = '';
+      infoMsg = '';
+      mount(sheet);
+    });
+
+    sheet.querySelector('#btn-auth-back-login')?.addEventListener('click', () => {
+      if (busy) return;
+      mode = 'login';
+      errorMsg = '';
+      infoMsg = '';
+      mount(sheet);
+    });
+
+    sheet.querySelector('#btn-toggle-pw')?.addEventListener('click', () => {
+      const currentPw = pwInput?.value || '';
+      showPassword = !showPassword;
+      mount(sheet);
+      const nextPw = sheet.querySelector('#auth-password');
+      if (nextPw) {
+        nextPw.value = currentPw;
+        nextPw.focus();
+      }
+    });
+
+    sheet.querySelector('#btn-auth-privacy')?.addEventListener('click', () => {
+      if (onOpenPrivacy) {
+        onOpenPrivacy(() =>
+          openAuthModal(
+            { initialMode: mode, initialEmail: currentEmail, initialName },
+            { onSignIn, onSignUp, onSendReset, onOpenPrivacy }
+          )
+        );
+      } else {
+        openPrivacyPolicyModal();
+      }
+    });
+
+    sheet.querySelector('#form-auth')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      const email = (emailInput?.value || '').trim();
+      const password = pwInput?.value || '';
+      currentEmail = email;
+
+      if (!email || !email.includes('@')) {
+        errorMsg = 'Inserisci un indirizzo email valido.';
+        mount(sheet);
+        sheet.querySelector('#auth-email')?.focus();
+        return;
+      }
+
+      if (mode !== 'reset' && password.length < 6) {
+        errorMsg = 'La password deve avere almeno 6 caratteri.';
+        mount(sheet);
+        sheet.querySelector('#auth-password')?.focus();
+        return;
+      }
+
+      busy = true;
+      errorMsg = '';
+      infoMsg = '';
+      mount(sheet);
+
+      try {
+        if (mode === 'login') {
+          await onSignIn?.({ email, password });
+          closeModal();
+        } else if (mode === 'signup') {
+          await onSignUp?.({ email, password, name: initialName });
+          closeModal();
+        } else {
+          await onSendReset?.(email);
+          busy = false;
+          infoMsg = 'Email inviata! Controlla la tua casella di posta per impostare la nuova password.';
+          mount(sheet);
+        }
+      } catch (err) {
+        busy = false;
+        errorMsg = err?.message || 'Si è verificato un errore. Riprova.';
+        mount(sheet);
+      }
+    });
+  };
+
+  openModal('', (sheet) => mount(sheet), { labelledBy: 'modal-title-auth' });
+}
+
+export function openPasswordRecoveryModal({ onUpdatePassword }) {
+  openModal(
+    `
+    <form class="modal-form" id="form-recovery" novalidate>
+      <div class="modal-header">
+        <h3 class="headline-md" id="modal-title-recovery">Imposta nuova password</h3>
+        <p class="modal-copy">Inserisci la nuova password per il tuo account HydroPop.</p>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="recovery-password">Nuova password</label>
+        <input
+          id="recovery-password"
+          class="field-input"
+          type="password"
+          autocomplete="new-password"
+          minlength="6"
+          placeholder="Almeno 6 caratteri"
+          data-autofocus
+          required
+        />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="recovery-password-confirm">Conferma password</label>
+        <input
+          id="recovery-password-confirm"
+          class="field-input"
+          type="password"
+          autocomplete="new-password"
+          minlength="6"
+          placeholder="Ripeti la password"
+          required
+        />
+      </div>
+      <div class="auth-alert auth-alert--error" id="recovery-error" role="alert" hidden></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="btn-recovery-cancel">Annulla</button>
+        <button type="submit" class="btn-primary" id="btn-recovery-submit">Salva password</button>
+      </div>
+    </form>
+    `,
+    (sheet) => {
+      const form = sheet.querySelector('#form-recovery');
+      const pw1 = sheet.querySelector('#recovery-password');
+      const pw2 = sheet.querySelector('#recovery-password-confirm');
+      const errEl = sheet.querySelector('#recovery-error');
+      const submitBtn = sheet.querySelector('#btn-recovery-submit');
+
+      sheet.querySelector('#btn-recovery-cancel')?.addEventListener('click', closeModal);
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const v1 = pw1?.value || '';
+        const v2 = pw2?.value || '';
+        if (v1.length < 6) {
+          errEl.textContent = 'La password deve avere almeno 6 caratteri.';
+          errEl.hidden = false;
+          pw1?.focus();
+          return;
+        }
+        if (v1 !== v2) {
+          errEl.textContent = 'Le due password non coincidono.';
+          errEl.hidden = false;
+          pw2?.focus();
+          return;
+        }
+        errEl.hidden = true;
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Salvataggio…';
+        }
+        try {
+          await onUpdatePassword?.(v1);
+          closeModal();
+        } catch (err) {
+          errEl.textContent = err?.message || 'Impossibile aggiornare la password.';
+          errEl.hidden = false;
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Salva password';
+          }
+        }
+      });
+    },
+    { labelledBy: 'modal-title-recovery' }
+  );
+}
+
+export function openLogoutConfirmModal({ email, hasPendingChanges, isOnline }, { onConfirmLogout }) {
+  const offlineWarning = hasPendingChanges && !isOnline;
+  openModal(
+    `
+    <div class="modal-header">
+      <h3 class="headline-md" id="modal-title-logout">Uscire dall'account?</h3>
+      <p class="modal-copy">
+        Disconnetterai <strong>${escapeHtml(email || 'questo account')}</strong> e i dati locali su questo dispositivo verranno azzerati per proteggere la tua privacy.
+        I tuoi progressi restano salvati nel cloud.
+      </p>
+      ${
+        offlineWarning
+          ? `<div class="auth-alert auth-alert--error" role="alert">Attenzione: sei offline e hai modifiche recenti non ancora sincronizzate sul cloud. Uscendo ora andranno perse su questo dispositivo.</div>`
+          : ''
+      }
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary" id="m-cancel-logout" data-autofocus>Annulla</button>
+      <button type="button" class="${offlineWarning ? 'btn-danger' : 'btn-primary'}" id="m-confirm-logout">Esci</button>
+    </div>
+    `,
+    (sheet) => {
+      sheet.querySelector('#m-cancel-logout')?.addEventListener('click', closeModal);
+      const confirmBtn = sheet.querySelector('#m-confirm-logout');
+      confirmBtn?.addEventListener('click', async () => {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = 'Uscita…';
+        await onConfirmLogout();
+        closeModal();
+      });
+    },
+    { labelledBy: 'modal-title-logout' }
+  );
+}
+
+export function openDeleteAccountModal({ email, isOnline }, { onConfirmDelete }) {
+  openModal(
+    `
+    <form class="modal-form" id="form-delete-account" novalidate>
+      <div class="modal-header">
+        <h3 class="headline-md" id="modal-title-delete-account">Eliminare account e dati?</h3>
+        <p class="modal-copy">
+          Questa azione è <strong>irreversibile</strong>: cancellerà definitivamente l'account
+          <strong>${escapeHtml(email || '')}</strong>, lo storico idrico nel cloud e i dati su questo dispositivo.
+        </p>
+      </div>
+      ${
+        !isOnline
+          ? `<div class="auth-alert auth-alert--error" role="alert">Serve una connessione internet per eliminare l'account e i dati dal cloud.</div>`
+          : `
+          <div class="field-group">
+            <label class="field-label" for="delete-confirm-word">Scrivi <strong>ELIMINA</strong> per confermare</label>
+            <input
+              id="delete-confirm-word"
+              class="field-input"
+              type="text"
+              autocomplete="off"
+              autocapitalize="characters"
+              placeholder="ELIMINA"
+              data-autofocus
+              required
+            />
+            <span class="field-error" id="delete-confirm-error" role="alert" hidden></span>
+          </div>
+          `
+      }
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="m-cancel-delete">Annulla</button>
+        <button type="submit" class="btn-danger" id="m-confirm-delete" ${!isOnline ? 'disabled' : ''}>Elimina tutto</button>
+      </div>
+    </form>
+    `,
+    (sheet) => {
+      const form = sheet.querySelector('#form-delete-account');
+      const wordInput = sheet.querySelector('#delete-confirm-word');
+      const errorEl = sheet.querySelector('#delete-confirm-error');
+      const submitBtn = sheet.querySelector('#m-confirm-delete');
+
+      sheet.querySelector('#m-cancel-delete')?.addEventListener('click', closeModal);
+      wordInput?.addEventListener('input', () => {
+        if (errorEl) errorEl.hidden = true;
+        wordInput.removeAttribute('aria-invalid');
+      });
+
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!isOnline) return;
+        const val = (wordInput?.value || '').trim().toUpperCase();
+        if (val !== 'ELIMINA') {
+          if (errorEl) {
+            errorEl.textContent = 'Digita esattamente ELIMINA per confermare.';
+            errorEl.hidden = false;
+          }
+          wordInput?.setAttribute('aria-invalid', 'true');
+          wordInput?.focus();
+          return;
+        }
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Eliminazione…';
+        }
+        try {
+          await onConfirmDelete();
+          closeModal();
+        } catch (err) {
+          if (errorEl) {
+            errorEl.textContent = err?.message || 'Impossibile eliminare l’account. Riprova.';
+            errorEl.hidden = false;
+          }
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Elimina tutto';
+          }
+        }
+      });
+    },
+    { labelledBy: 'modal-title-delete-account' }
+  );
+}

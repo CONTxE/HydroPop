@@ -1,12 +1,102 @@
 import { DRINK_TYPES } from '../drinks.js';
 import { playBloop } from '../audio.js';
-import { escapeHtml, formatTime, formatVolume } from '../utils/format.js';
+import { escapeHtml, formatRelativeTime, formatTime, formatVolume } from '../utils/format.js';
 import { showToast } from '../ui/toast.js';
 import { bindEvolutionCards, renderEvolutionCardsHtml } from '../ui/modals.js';
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB guard against malformed oversized files
 const GOAL_MIN = 1000;
 const GOAL_MAX = 4500;
+
+function renderAccountSyncSection(sync) {
+  if (!sync || !sync.hasSessionHint) {
+    return `
+      <section class="settings-section">
+        <div class="settings-section__head">
+          <div class="settings-section__title">
+            <span class="material-symbols-outlined icon-filled icon--primary" aria-hidden="true">cloud_sync</span>
+            <h2 class="section-heading">Account &amp; Cloud Sync</h2>
+          </div>
+          <span class="sync-pill sync-pill--guest">Ospite locale</span>
+        </div>
+
+        <div class="card-surface account-card">
+          <p class="muted-sm">
+            I dati sono salvati solo su questo dispositivo. Accedi o crea un account per sincronizzare telefono e iPad, mantenendo sempre i tuoi progressi locali.
+          </p>
+          <button type="button" class="btn-primary btn-full" id="btn-account-auth">
+            Accedi o crea account
+          </button>
+        </div>
+      </section>
+    `;
+  }
+
+  const statusMap = {
+    synced: { label: 'Sincronizzato', cls: 'sync-pill--synced', icon: 'cloud_done' },
+    syncing: { label: 'Sincronizzazione…', cls: 'sync-pill--syncing', icon: 'sync' },
+    pending: { label: 'In attesa di sync', cls: 'sync-pill--pending', icon: 'cloud_upload' },
+    offline: { label: 'Offline', cls: 'sync-pill--offline', icon: 'cloud_off' },
+    error: { label: 'Errore sync', cls: 'sync-pill--error', icon: 'sync_problem' },
+    guest: { label: 'Ospite locale', cls: 'sync-pill--guest', icon: 'cloud_off' }
+  };
+  const badge = statusMap[sync.status] || statusMap.pending;
+  const lastSyncedLabel = sync.lastSyncedAt
+    ? `Ultimo sync: ${formatRelativeTime(sync.lastSyncedAt)}`
+    : 'Primo sync in attesa';
+  const subText =
+    sync.status === 'error' && sync.lastError
+      ? sync.lastError
+      : sync.status === 'offline'
+        ? 'Le modifiche restano in locale e verranno sincronizzate al ritorno della rete'
+        : lastSyncedLabel;
+
+  return `
+    <section class="settings-section">
+      <div class="settings-section__head">
+        <div class="settings-section__title">
+          <span class="material-symbols-outlined icon-filled icon--primary" aria-hidden="true">${badge.icon}</span>
+          <h2 class="section-heading">Account &amp; Cloud Sync</h2>
+        </div>
+        <span class="sync-pill ${badge.cls}">${escapeHtml(badge.label)}</span>
+      </div>
+
+      <div class="card-surface account-card">
+        <div class="account-meta">
+          <div class="account-email">${escapeHtml(sync.userEmail || 'Account collegato')}</div>
+          <div class="muted-sm">${escapeHtml(subText)}</div>
+        </div>
+
+        <div class="account-actions-row">
+          <button
+            type="button"
+            class="btn-secondary"
+            id="btn-account-sync"
+            ${sync.status === 'syncing' ? 'disabled' : ''}
+          >
+            ${sync.status === 'syncing' ? 'Sincronizzo…' : 'Sincronizza ora'}
+          </button>
+          <button type="button" class="btn-secondary" id="btn-account-logout">
+            Esci
+          </button>
+        </div>
+
+        <button type="button" class="callout-row callout-row--subtle" id="btn-account-delete">
+          <div class="callout-row__left">
+            <div class="callout-badge callout-badge--danger" aria-hidden="true">
+              <span class="material-symbols-outlined">delete_forever</span>
+            </div>
+            <div class="callout-row__text">
+              <div class="callout-row__title">Elimina account e dati cloud</div>
+              <div class="muted-sm">Cancellazione definitiva e irreversibile</div>
+            </div>
+          </div>
+          <span class="material-symbols-outlined callout-row__chevron" aria-hidden="true">chevron_right</span>
+        </button>
+      </div>
+    </section>
+  `;
+}
 
 export function renderSettingsView(mainEl, store, handlers) {
   const state = store.getState();
@@ -21,6 +111,7 @@ export function renderSettingsView(mainEl, store, handlers) {
   const prog = store.getProgressionStats();
   const sliderMin = Math.min(GOAL_MIN, state.dailyGoal);
   const sliderMax = Math.max(GOAL_MAX, state.dailyGoal);
+  const sync = handlers.getSyncSnapshot?.() || null;
 
   mainEl.innerHTML = `
     <div class="view-stack view-fade" data-view="impostazioni">
@@ -41,6 +132,8 @@ export function renderSettingsView(mainEl, store, handlers) {
           <span class="material-symbols-outlined" aria-hidden="true">edit</span>
         </button>
       </div>
+
+      ${renderAccountSyncSection(sync)}
 
       <section class="settings-section">
         <div class="settings-section__head">
@@ -335,6 +428,9 @@ export function renderSettingsView(mainEl, store, handlers) {
           <span>HydroPop PWA</span>
         </div>
         <span class="muted-sm">Idratazione quotidiana, offline-first</span>
+        <button type="button" class="text-link-btn footer-privacy-link" id="btn-open-privacy">
+          Privacy Policy
+        </button>
       </footer>
     </div>
   `;
@@ -473,4 +569,9 @@ export function renderSettingsView(mainEl, store, handlers) {
   });
 
   mainEl.querySelector('#btn-reset-demo')?.addEventListener('click', handlers.onOpenReset);
+  mainEl.querySelector('#btn-account-auth')?.addEventListener('click', () => handlers.onOpenAuth?.('login'));
+  mainEl.querySelector('#btn-account-sync')?.addEventListener('click', () => handlers.onManualSync?.());
+  mainEl.querySelector('#btn-account-logout')?.addEventListener('click', () => handlers.onOpenLogout?.());
+  mainEl.querySelector('#btn-account-delete')?.addEventListener('click', () => handlers.onOpenDeleteAccount?.());
+  mainEl.querySelector('#btn-open-privacy')?.addEventListener('click', () => handlers.onOpenPrivacy?.());
 }

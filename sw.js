@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hydropop-v26';
+const CACHE_NAME = 'hydropop-v27';
 const FONT_CACHE_NAME = 'hydropop-fonts-v1';
 const APP_SHELL_ASSETS = [
   './',
@@ -8,6 +8,9 @@ const APP_SHELL_ASSETS = [
   './src/drinks.js',
   './src/storage.js',
   './src/state.js',
+  './src/syncMerge.js',
+  './src/supabaseClient.js',
+  './src/cloudSync.js',
   './src/audio.js',
   './src/mascots.js',
   './src/physics.js',
@@ -16,6 +19,7 @@ const APP_SHELL_ASSETS = [
   './src/ui/toast.js',
   './src/ui/drinkIcons.js',
   './src/ui/modals.js',
+  './src/views/onboarding.js',
   './src/views/today.js',
   './src/views/history.js',
   './src/views/settings.js',
