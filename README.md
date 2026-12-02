@@ -8,9 +8,9 @@ A minimalist, tactile daily hydration tracker built as a Progressive Web App (PW
 
 ## ✨ Features
 
-| Today | Drink Log | History | Settings |
+| Today | History | Settings | Light Mode |
 | :---: | :---: | :---: | :---: |
-| ![Today](./Screenshot_20261202_232613_Chrome.jpg) | ![Drink Log](./Screenshot_20261202_232624_Chrome.jpg) | ![History](./Screenshot_20261202_232646_Chrome.jpg) | ![Settings](./Screenshot_20261202_232842_Chrome.jpg) |
+| ![Today](./Screenshot_20261202_232613_Chrome.jpg) | ![History](./Screenshot_20261202_232624_Chrome.jpg) | ![Settings(./Screenshot_20261202_232646_Chrome.jpg) | ![Light Mode](./Screenshot_20261202_232842_Chrome.jpg) |
 
 
 * **One-Tap Intake Logging:** Log water intake quickly using customizable cup and bottle presets.
