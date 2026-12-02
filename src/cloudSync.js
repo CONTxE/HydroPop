@@ -2,6 +2,7 @@
  * Gestore offline-first per autenticazione Supabase e sincronizzazione multi-dispositivo.
  */
 
+import { t } from './i18n.js';
 import {
   SYNC_META_KEY,
   createBrowserStorageAdapter,
@@ -340,7 +341,7 @@ export function createCloudSyncManager({
 
   async function signUp({ email, password, name = '', beforeInitialSync = null }) {
     if (!isOnline()) {
-      throw new Error('Serve una connessione internet per creare un account.');
+      throw new Error(t('err.needInternetSignup'));
     }
     const supabase = await ensureClientReady();
     const { data, error } = await supabase.auth.signUp({
@@ -351,9 +352,7 @@ export function createCloudSyncManager({
       throw new Error(translateSupabaseError(error));
     }
     if (!data?.session) {
-      throw new Error(
-        'Account creato, ma Supabase richiede la conferma email prima di accedere.'
-      );
+      throw new Error(t('err.emailConfirmRequired'));
     }
 
     session = data.session;
@@ -376,7 +375,7 @@ export function createCloudSyncManager({
 
   async function signIn({ email, password }) {
     if (!isOnline()) {
-      throw new Error('Serve una connessione internet per accedere.');
+      throw new Error(t('err.needInternetSignin'));
     }
     const supabase = await ensureClientReady();
     const { data, error } = await supabase.auth.signInWithPassword({
@@ -401,7 +400,7 @@ export function createCloudSyncManager({
 
   async function sendPasswordReset(email) {
     if (!isOnline()) {
-      throw new Error('Serve una connessione internet per inviare il reset password.');
+      throw new Error(t('err.needInternetReset'));
     }
     const supabase = await ensureClientReady();
     const redirectTo =
@@ -418,7 +417,7 @@ export function createCloudSyncManager({
 
   async function updatePassword(newPassword) {
     if (!isOnline()) {
-      throw new Error('Serve una connessione internet per aggiornare la password.');
+      throw new Error(t('err.needInternetPwUpdate'));
     }
     const supabase = await ensureClientReady();
     const { error } = await supabase.auth.updateUser({ password: newPassword });
@@ -455,7 +454,7 @@ export function createCloudSyncManager({
 
   async function deleteAccount() {
     if (!isOnline()) {
-      throw new Error('Serve una connessione internet per eliminare l’account dal cloud.');
+      throw new Error(t('err.needInternetDelete'));
     }
     if (debounceTimer) {
       clearTimeout(debounceTimer);
@@ -464,7 +463,7 @@ export function createCloudSyncManager({
     const supabase = await ensureClientReady();
     const { error } = await supabase.rpc('delete_own_account');
     if (error) {
-      throw new Error(translateSupabaseError(error, 'Impossibile eliminare l’account. Riprova.'));
+      throw new Error(translateSupabaseError(error, t('delete.errFailed')));
     }
 
     await supabase.auth.signOut({ scope: 'local' }).catch(() => {});

@@ -1,4 +1,6 @@
-import { DRINK_TYPES } from '../drinks.js';
+import { DRINK_TYPES, getDrinkLabel } from '../drinks.js';
+import { LANGUAGE_OPTIONS, getLanguage, setLanguage, t } from '../i18n.js';
+import { getLocalizedLevelMeta } from '../state.js';
 import { playBloop } from '../audio.js';
 import { escapeHtml, formatRelativeTime, formatTime, formatVolume } from '../utils/format.js';
 import { showToast } from '../ui/toast.js';
@@ -15,17 +17,17 @@ function renderAccountSyncSection(sync) {
         <div class="settings-section__head">
           <div class="settings-section__title">
             <span class="material-symbols-outlined icon-filled icon--primary" aria-hidden="true">cloud_sync</span>
-            <h2 class="section-heading">Account &amp; Cloud Sync</h2>
+            <h2 class="section-heading">${escapeHtml(t('settings.accountTitle'))}</h2>
           </div>
-          <span class="sync-pill sync-pill--guest">Ospite locale</span>
+          <span class="sync-pill sync-pill--guest">${escapeHtml(t('settings.guestBadge'))}</span>
         </div>
 
         <div class="card-surface account-card">
           <p class="muted-sm">
-            I dati sono salvati solo su questo dispositivo. Accedi o crea un account per sincronizzare telefono e iPad, mantenendo sempre i tuoi progressi locali.
+            ${escapeHtml(t('settings.guestDesc'))}
           </p>
           <button type="button" class="btn-primary btn-full" id="btn-account-auth">
-            Accedi o crea account
+            ${escapeHtml(t('settings.guestBtn'))}
           </button>
         </div>
       </section>
@@ -33,22 +35,22 @@ function renderAccountSyncSection(sync) {
   }
 
   const statusMap = {
-    synced: { label: 'Sincronizzato', cls: 'sync-pill--synced', icon: 'cloud_done' },
-    syncing: { label: 'Sincronizzazione…', cls: 'sync-pill--syncing', icon: 'sync' },
-    pending: { label: 'In attesa di sync', cls: 'sync-pill--pending', icon: 'cloud_upload' },
-    offline: { label: 'Offline', cls: 'sync-pill--offline', icon: 'cloud_off' },
-    error: { label: 'Errore sync', cls: 'sync-pill--error', icon: 'sync_problem' },
-    guest: { label: 'Ospite locale', cls: 'sync-pill--guest', icon: 'cloud_off' }
+    synced: { label: t('settings.syncSynced'), cls: 'sync-pill--synced', icon: 'cloud_done' },
+    syncing: { label: t('settings.syncSyncing'), cls: 'sync-pill--syncing', icon: 'sync' },
+    pending: { label: t('settings.syncPending'), cls: 'sync-pill--pending', icon: 'cloud_upload' },
+    offline: { label: t('settings.syncOffline'), cls: 'sync-pill--offline', icon: 'cloud_off' },
+    error: { label: t('settings.syncError'), cls: 'sync-pill--error', icon: 'sync_problem' },
+    guest: { label: t('settings.guestBadge'), cls: 'sync-pill--guest', icon: 'cloud_off' }
   };
   const badge = statusMap[sync.status] || statusMap.pending;
   const lastSyncedLabel = sync.lastSyncedAt
-    ? `Ultimo sync: ${formatRelativeTime(sync.lastSyncedAt)}`
-    : 'Primo sync in attesa';
+    ? t('settings.lastSync', { time: formatRelativeTime(sync.lastSyncedAt) })
+    : t('settings.firstSyncPending');
   const subText =
     sync.status === 'error' && sync.lastError
       ? sync.lastError
       : sync.status === 'offline'
-        ? 'Le modifiche restano in locale e verranno sincronizzate al ritorno della rete'
+        ? t('settings.offlineSyncHint')
         : lastSyncedLabel;
 
   return `
@@ -56,14 +58,14 @@ function renderAccountSyncSection(sync) {
       <div class="settings-section__head">
         <div class="settings-section__title">
           <span class="material-symbols-outlined icon-filled icon--primary" aria-hidden="true">${badge.icon}</span>
-          <h2 class="section-heading">Account &amp; Cloud Sync</h2>
+          <h2 class="section-heading">${escapeHtml(t('settings.accountTitle'))}</h2>
         </div>
         <span class="sync-pill ${badge.cls}">${escapeHtml(badge.label)}</span>
       </div>
 
       <div class="card-surface account-card">
         <div class="account-meta">
-          <div class="account-email">${escapeHtml(sync.userEmail || 'Account collegato')}</div>
+          <div class="account-email">${escapeHtml(sync.userEmail || t('settings.linkedAccount'))}</div>
           <div class="muted-sm">${escapeHtml(subText)}</div>
         </div>
 
@@ -74,10 +76,10 @@ function renderAccountSyncSection(sync) {
             id="btn-account-sync"
             ${sync.status === 'syncing' ? 'disabled' : ''}
           >
-            ${sync.status === 'syncing' ? 'Sincronizzo…' : 'Sincronizza ora'}
+            ${escapeHtml(sync.status === 'syncing' ? t('settings.syncingBtn') : t('settings.syncNowBtn'))}
           </button>
           <button type="button" class="btn-secondary" id="btn-account-logout">
-            Esci
+            ${escapeHtml(t('settings.logoutBtn'))}
           </button>
         </div>
 
@@ -87,8 +89,8 @@ function renderAccountSyncSection(sync) {
               <span class="material-symbols-outlined">delete_forever</span>
             </div>
             <div class="callout-row__text">
-              <div class="callout-row__title">Elimina account e dati cloud</div>
-              <div class="muted-sm">Cancellazione definitiva e irreversibile</div>
+              <div class="callout-row__title">${escapeHtml(t('settings.deleteAccountTitle'))}</div>
+              <div class="muted-sm">${escapeHtml(t('settings.deleteAccountSub'))}</div>
             </div>
           </div>
           <span class="material-symbols-outlined callout-row__chevron" aria-hidden="true">chevron_right</span>
@@ -104,14 +106,18 @@ export function renderSettingsView(mainEl, store, handlers) {
   const unit = settings.unit;
   const glassesApprox = Math.max(1, Math.round(state.dailyGoal / 250));
   const activityLabels = {
-    light: 'Attività leggera',
-    moderate: 'Attività moderata',
-    active: 'Attività intensa'
+    light: t('settings.activityLightFull'),
+    moderate: t('settings.activityModerateFull'),
+    active: t('settings.activityActiveFull')
   };
   const prog = store.getProgressionStats();
+  const nextLvl = prog.nextLevel ? getLocalizedLevelMeta(prog.nextLevel) : null;
   const sliderMin = Math.min(GOAL_MIN, state.dailyGoal);
   const sliderMax = Math.max(GOAL_MAX, state.dailyGoal);
   const sync = handlers.getSyncSnapshot?.() || null;
+  const displayName = profile.name === 'Ospite' ? t('common.guestName') : profile.name;
+  const currentLang = getLanguage();
+  const glassesWord = glassesApprox === 1 ? t('onboarding.glassSingular') : t('onboarding.glassPlural');
 
   mainEl.innerHTML = `
     <div class="view-stack view-fade" data-view="impostazioni">
@@ -124,11 +130,15 @@ export function renderSettingsView(mainEl, store, handlers) {
             </div>
           </div>
           <div class="profile-card__body">
-            <div class="profile-card__name">${escapeHtml(profile.name)}</div>
-            <div class="muted-sm tabular-num">Livello ${prog.unlockedLevel} — ${prog.completedDays} ${prog.completedDays === 1 ? 'giorno' : 'giorni'} al 100%</div>
+            <div class="profile-card__name">${escapeHtml(displayName)}</div>
+            <div class="muted-sm tabular-num">${escapeHtml(t('settings.profileSub', {
+              level: prog.unlockedLevel,
+              days: prog.completedDays,
+              dayWord: prog.completedDays === 1 ? t('common.day') : t('common.days')
+            }))}</div>
           </div>
         </div>
-        <button type="button" class="icon-circle-btn" id="btn-edit-profile" aria-label="Modifica nome profilo">
+        <button type="button" class="icon-circle-btn" id="btn-edit-profile" aria-label="${escapeHtml(t('settings.editProfileAria'))}">
           <span class="material-symbols-outlined" aria-hidden="true">edit</span>
         </button>
       </div>
@@ -139,15 +149,15 @@ export function renderSettingsView(mainEl, store, handlers) {
         <div class="settings-section__head">
           <div class="settings-section__title">
             <span class="material-symbols-outlined icon-filled icon--primary" aria-hidden="true">water_full</span>
-            <h2 class="section-heading">Obiettivo idrico</h2>
+            <h2 class="section-heading">${escapeHtml(t('settings.goalSection'))}</h2>
           </div>
         </div>
 
         <div class="card-surface">
           <div class="goal-stepper-box">
-            <span class="field-label">Target giornaliero</span>
+            <span class="field-label">${escapeHtml(t('settings.dailyTarget'))}</span>
             <div class="stepper-controls">
-              <button type="button" class="stepper-btn" id="btn-goal-dec" aria-label="Diminuisci obiettivo di 100 ml">
+              <button type="button" class="stepper-btn" id="btn-goal-dec" aria-label="${escapeHtml(t('onboarding.decGoalAria'))}">
                 <span class="material-symbols-outlined" aria-hidden="true">remove</span>
               </button>
               <div class="stepper-readout">
@@ -155,9 +165,9 @@ export function renderSettingsView(mainEl, store, handlers) {
                   <span class="hero-current hero-current--compact tabular-num" id="settings-goal-val">${formatVolume(state.dailyGoal, unit, false)}</span>
                   <span class="stepper-unit">${unit === 'oz' ? 'fl oz' : 'ml'}</span>
                 </div>
-                <span class="muted-sm tabular-num" id="settings-goal-glasses">circa ${glassesApprox} ${glassesApprox === 1 ? 'bicchiere' : 'bicchieri'} da 250 ml</span>
+                <span class="muted-sm tabular-num" id="settings-goal-glasses">${escapeHtml(t('onboarding.glassesApprox', { count: glassesApprox, word: glassesWord }))}</span>
               </div>
-              <button type="button" class="stepper-btn" id="btn-goal-inc" aria-label="Aumenta obiettivo di 100 ml">
+              <button type="button" class="stepper-btn" id="btn-goal-inc" aria-label="${escapeHtml(t('onboarding.incGoalAria'))}">
                 <span class="material-symbols-outlined" aria-hidden="true">add</span>
               </button>
             </div>
@@ -169,7 +179,7 @@ export function renderSettingsView(mainEl, store, handlers) {
               max="${sliderMax}"
               step="50"
               value="${state.dailyGoal}"
-              aria-label="Regola obiettivo giornaliero"
+              aria-label="${escapeHtml(t('onboarding.rangeAria'))}"
             />
           </div>
 
@@ -179,7 +189,7 @@ export function renderSettingsView(mainEl, store, handlers) {
                 <span class="material-symbols-outlined">magic_button</span>
               </div>
               <div class="callout-row__text">
-                <div class="callout-row__title">Ricalcola con stile di vita</div>
+                <div class="callout-row__title">${escapeHtml(t('settings.recalcTitle'))}</div>
                 <div class="muted-sm tabular-num">${profile.weightKg} kg — ${escapeHtml(activityLabels[profile.activity] || activityLabels.moderate)}</div>
               </div>
             </div>
@@ -187,13 +197,13 @@ export function renderSettingsView(mainEl, store, handlers) {
           </button>
 
           <div class="drink-factors-block">
-            <span class="field-label">Coefficienti di idratazione</span>
+            <span class="field-label">${escapeHtml(t('settings.drinkFactors'))}</span>
             <div class="drink-chips drink-chips--static">
               ${DRINK_TYPES.map(
                 (d) => `
                 <span class="drink-chip drink-chip--info">
                   <span class="material-symbols-outlined icon-filled" aria-hidden="true">${d.icon}</span>
-                  <span>${escapeHtml(d.label)} ${Math.round(d.factor * 100)}%</span>
+                  <span>${escapeHtml(getDrinkLabel(d.id))} ${Math.round(d.factor * 100)}%</span>
                 </span>
               `
               ).join('')}
@@ -206,15 +216,15 @@ export function renderSettingsView(mainEl, store, handlers) {
         <div class="settings-section__head">
           <div class="settings-section__title">
             <span class="material-symbols-outlined icon-filled icon--secondary" aria-hidden="true">schedule</span>
-            <h2 class="section-heading">Promemoria e ritmo</h2>
+            <h2 class="section-heading">${escapeHtml(t('settings.remindersSection'))}</h2>
           </div>
         </div>
 
         <div class="card-surface">
           <div class="toggle-row">
             <div class="toggle-row__text">
-              <label class="toggle-row__title" for="toggle-reminders">Promemoria intelligenti</label>
-              <div class="muted-sm">Avvisi discreti quando apri o usi l'app se sei indietro rispetto al ritmo</div>
+              <label class="toggle-row__title" for="toggle-reminders">${escapeHtml(t('settings.smartRemindersTitle'))}</label>
+              <div class="muted-sm">${escapeHtml(t('settings.smartRemindersDesc'))}</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="toggle-reminders" ${settings.smartReminders ? 'checked' : ''} />
@@ -226,28 +236,28 @@ export function renderSettingsView(mainEl, store, handlers) {
             <label class="time-card">
               <span class="time-card__head time-card__head--wake">
                 <span class="material-symbols-outlined icon-filled" aria-hidden="true">wb_sunny</span>
-                <span>Sveglia</span>
+                <span>${escapeHtml(t('settings.wake'))}</span>
               </span>
               <input type="time" class="time-input tabular-num" id="input-wake" value="${escapeHtml(settings.wakeTime)}" />
-              <span class="muted-sm">Inizio finestra</span>
+              <span class="muted-sm">${escapeHtml(t('settings.wakeSub'))}</span>
             </label>
             <label class="time-card">
               <span class="time-card__head time-card__head--sleep">
                 <span class="material-symbols-outlined icon-filled" aria-hidden="true">bedtime</span>
-                <span>Sonno</span>
+                <span>${escapeHtml(t('settings.sleep'))}</span>
               </span>
               <input type="time" class="time-input tabular-num" id="input-sleep" value="${escapeHtml(settings.sleepTime)}" />
-              <span class="muted-sm">Pausa notturna</span>
+              <span class="muted-sm">${escapeHtml(t('settings.sleepSub'))}</span>
             </label>
           </div>
 
           <div class="field-group">
-            <span class="field-label">Intervallo avvisi</span>
-            <div class="segmented" role="radiogroup" aria-label="Intervallo notifiche">
+            <span class="field-label">${escapeHtml(t('settings.intervalLabel'))}</span>
+            <div class="segmented" role="radiogroup" aria-label="${escapeHtml(t('settings.intervalAria'))}">
               ${[
-                { min: 60, label: 'Ogni ora' },
-                { min: 90, label: 'Ogni 90 min' },
-                { min: 120, label: 'Ogni 2 ore' }
+                { min: 60, label: t('settings.interval60') },
+                { min: 90, label: t('settings.interval90') },
+                { min: 120, label: t('settings.interval120') }
               ]
                 .map((opt) => {
                   const active = settings.intervalMinutes === opt.min;
@@ -259,13 +269,13 @@ export function renderSettingsView(mainEl, store, handlers) {
                       aria-checked="${active}"
                       data-interval="${opt.min}"
                     >
-                      ${opt.label}
+                      ${escapeHtml(opt.label)}
                     </button>
                   `;
                 })
                 .join('')}
             </div>
-            <span class="field-hint">Su mobile gli avvisi browser funzionano quando l'app è aperta o attiva di recente.</span>
+            <span class="field-hint">${escapeHtml(t('settings.mobileHint'))}</span>
           </div>
 
           <div class="callout-row callout-row--static">
@@ -274,11 +284,11 @@ export function renderSettingsView(mainEl, store, handlers) {
                 <span class="material-symbols-outlined">music_note</span>
               </div>
               <div class="callout-row__text">
-                <div class="callout-row__title">Suono goccia HydroPop</div>
-                <div class="muted-sm">${settings.soundEnabled ? 'Attivo al tocco dei pulsanti rapidi' : 'Disattivato nelle preferenze'}</div>
+                <div class="callout-row__title">${escapeHtml(t('settings.soundTitle'))}</div>
+                <div class="muted-sm">${escapeHtml(settings.soundEnabled ? t('settings.soundActiveSub') : t('settings.soundOffSub'))}</div>
               </div>
             </div>
-            <button type="button" class="icon-circle-btn icon-circle-btn--surface" id="btn-test-sound" aria-label="Ascolta anteprima suono">
+            <button type="button" class="icon-circle-btn icon-circle-btn--surface" id="btn-test-sound" aria-label="${escapeHtml(t('settings.soundPreviewAria'))}">
               <span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>
             </button>
           </div>
@@ -289,25 +299,25 @@ export function renderSettingsView(mainEl, store, handlers) {
         <div class="settings-section__head">
           <div class="settings-section__title">
             <span class="material-symbols-outlined icon-filled icon--tertiary" aria-hidden="true">auto_awesome</span>
-            <h2 class="section-heading">Galleria mascotte</h2>
+            <h2 class="section-heading">${escapeHtml(t('settings.galleryTitle'))}</h2>
           </div>
-          <span class="pill-metric tabular-num">${prog.completedDays} ${prog.completedDays === 1 ? 'giorno' : 'giorni'}</span>
+          <span class="pill-metric tabular-num">${prog.completedDays} ${escapeHtml(prog.completedDays === 1 ? t('common.day') : t('common.days'))}</span>
         </div>
         <p class="section-caption">
-          Completa il 100% del tuo obiettivo giornaliero (anche in giorni non consecutivi) per sbloccare tutte le 6 forme.
+          ${escapeHtml(t('settings.galleryDesc'))}
         </p>
 
         <div class="xp-card xp-card--static">
           <div class="xp-card__top">
             <span class="xp-card__label">
-              ${
-                prog.nextLevel
-                  ? `Prossima: Lv. ${prog.nextLevel.level} ${escapeHtml(prog.nextLevel.name)}`
-                  : 'Tutte le 6 mascotte sbloccate'
-              }
+              ${escapeHtml(
+                nextLvl
+                  ? t('settings.nextMascot', { level: nextLvl.level, name: nextLvl.name })
+                  : t('settings.allMascotsUnlocked')
+              )}
             </span>
             <span class="xp-card__pct tabular-num">
-              ${prog.nextLevel ? `${prog.completedDays}/${prog.nextLevel.daysRequired} g` : `${prog.completedDays} g`}
+              ${escapeHtml(nextLvl ? t('settings.daysShortCount', { done: prog.completedDays, req: nextLvl.daysRequired }) : t('settings.daysShortTotal', { done: prog.completedDays }))}
             </span>
           </div>
           <div class="xp-bar-track" aria-hidden="true">
@@ -324,21 +334,33 @@ export function renderSettingsView(mainEl, store, handlers) {
         <div class="settings-section__head">
           <div class="settings-section__title">
             <span class="material-symbols-outlined icon--muted" aria-hidden="true">tune</span>
-            <h2 class="section-heading">Preferenze e backup</h2>
+            <h2 class="section-heading">${escapeHtml(t('settings.prefsSection'))}</h2>
           </div>
         </div>
 
         <div class="card-surface">
           <div class="toggle-row toggle-row--stack">
             <div class="toggle-row__text">
-              <div class="toggle-row__title">Tema interfaccia</div>
-              <div class="muted-sm">Aspetto chiaro, scuro o automatico di sistema</div>
+              <label class="toggle-row__title" for="select-language">${escapeHtml(t('settings.languageTitle'))}</label>
+              <div class="muted-sm">${escapeHtml(t('settings.languageDesc'))}</div>
             </div>
-            <div class="segmented" role="radiogroup" aria-label="Tema interfaccia">
+            <select id="select-language" class="field-input" aria-label="${escapeHtml(t('settings.languageAria'))}">
+              ${LANGUAGE_OPTIONS.map(
+                (opt) => `<option value="${opt.code}" ${currentLang === opt.code ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`
+              ).join('')}
+            </select>
+          </div>
+
+          <div class="toggle-row toggle-row--stack">
+            <div class="toggle-row__text">
+              <div class="toggle-row__title">${escapeHtml(t('settings.themeTitle'))}</div>
+              <div class="muted-sm">${escapeHtml(t('settings.themeDesc'))}</div>
+            </div>
+            <div class="segmented" role="radiogroup" aria-label="${escapeHtml(t('settings.themeTitle'))}">
               ${[
-                { id: 'system', label: 'Sistema' },
-                { id: 'light', label: 'Chiaro' },
-                { id: 'dark', label: 'Scuro' }
+                { id: 'system', label: t('onboarding.themeSystem') },
+                { id: 'light', label: t('onboarding.themeLight') },
+                { id: 'dark', label: t('onboarding.themeDark') }
               ]
                 .map((opt) => {
                   const active = (settings.theme || 'system') === opt.id;
@@ -350,7 +372,7 @@ export function renderSettingsView(mainEl, store, handlers) {
                       aria-checked="${active}"
                       data-theme-opt="${opt.id}"
                     >
-                      ${opt.label}
+                      ${escapeHtml(opt.label)}
                     </button>
                   `;
                 })
@@ -360,10 +382,10 @@ export function renderSettingsView(mainEl, store, handlers) {
 
           <div class="toggle-row">
             <div class="toggle-row__text">
-              <div class="toggle-row__title">Unità di misura</div>
-              <div class="muted-sm">Mostrata su contatori e contenitori</div>
+              <div class="toggle-row__title">${escapeHtml(t('settings.unitTitle'))}</div>
+              <div class="muted-sm">${escapeHtml(t('settings.unitDesc'))}</div>
             </div>
-            <div class="segmented segmented--2 segmented--compact" role="radiogroup" aria-label="Unità di misura">
+            <div class="segmented segmented--2 segmented--compact" role="radiogroup" aria-label="${escapeHtml(t('settings.unitTitle'))}">
               <button type="button" class="segmented__btn ${unit === 'ml' ? 'is-active' : ''}" role="radio" aria-checked="${unit === 'ml'}" data-unit="ml">ml</button>
               <button type="button" class="segmented__btn ${unit === 'oz' ? 'is-active' : ''}" role="radio" aria-checked="${unit === 'oz'}" data-unit="oz">fl oz</button>
             </div>
@@ -371,8 +393,8 @@ export function renderSettingsView(mainEl, store, handlers) {
 
           <div class="toggle-row">
             <div class="toggle-row__text">
-              <label class="toggle-row__title" for="toggle-sound">Suoni interattivi</label>
-              <div class="muted-sm">Feedback acustico quando aggiungi acqua</div>
+              <label class="toggle-row__title" for="toggle-sound">${escapeHtml(t('settings.soundsTitle'))}</label>
+              <div class="muted-sm">${escapeHtml(t('settings.soundsDesc'))}</div>
             </div>
             <label class="switch">
               <input type="checkbox" id="toggle-sound" ${settings.soundEnabled ? 'checked' : ''} />
@@ -386,8 +408,8 @@ export function renderSettingsView(mainEl, store, handlers) {
                 <span class="material-symbols-outlined">download</span>
               </div>
               <div class="callout-row__text">
-                <div class="callout-row__title">Esporta backup JSON</div>
-                <div class="muted-sm">Salva storico, livelli e preferenze</div>
+                <div class="callout-row__title">${escapeHtml(t('settings.exportTitle'))}</div>
+                <div class="muted-sm">${escapeHtml(t('settings.exportSub'))}</div>
               </div>
             </div>
             <span class="material-symbols-outlined callout-row__chevron" aria-hidden="true">chevron_right</span>
@@ -399,8 +421,8 @@ export function renderSettingsView(mainEl, store, handlers) {
                 <span class="material-symbols-outlined">upload_file</span>
               </div>
               <div class="callout-row__text">
-                <div class="callout-row__title">Importa backup JSON</div>
-                <div class="muted-sm">Ripristina i dati da un file esportato</div>
+                <div class="callout-row__title">${escapeHtml(t('settings.importTitle'))}</div>
+                <div class="muted-sm">${escapeHtml(t('settings.importSub'))}</div>
               </div>
             </div>
             <span class="material-symbols-outlined callout-row__chevron" aria-hidden="true">chevron_right</span>
@@ -413,8 +435,8 @@ export function renderSettingsView(mainEl, store, handlers) {
                 <span class="material-symbols-outlined">restart_alt</span>
               </div>
               <div class="callout-row__text">
-                <div class="callout-row__title">Azzera tutti i dati</div>
-                <div class="muted-sm tabular-num">Ultimo salvataggio alle ${formatTime(state.lastSavedAt)}</div>
+                <div class="callout-row__title">${escapeHtml(t('settings.resetTitle'))}</div>
+                <div class="muted-sm tabular-num">${escapeHtml(t('settings.lastSaved', { time: formatTime(state.lastSavedAt) }))}</div>
               </div>
             </div>
             <span class="material-symbols-outlined callout-row__chevron" aria-hidden="true">chevron_right</span>
@@ -427,9 +449,9 @@ export function renderSettingsView(mainEl, store, handlers) {
           <span class="material-symbols-outlined" aria-hidden="true">water_drop</span>
           <span>HydroPop PWA</span>
         </div>
-        <span class="muted-sm">Idratazione quotidiana, offline-first</span>
+        <span class="muted-sm">${escapeHtml(t('settings.footerTagline'))}</span>
         <button type="button" class="text-link-btn footer-privacy-link" id="btn-open-privacy">
-          Privacy Policy
+          ${escapeHtml(t('settings.privacyPolicy'))}
         </button>
       </footer>
     </div>
@@ -453,7 +475,8 @@ export function renderSettingsView(mainEl, store, handlers) {
     if (valEl) valEl.textContent = formatVolume(nextGoal, store.getState().settings.unit, false);
     if (glassesEl) {
       const g = Math.max(1, Math.round(nextGoal / 250));
-      glassesEl.textContent = `circa ${g} ${g === 1 ? 'bicchiere' : 'bicchieri'} da 250 ml`;
+      const word = g === 1 ? t('onboarding.glassSingular') : t('onboarding.glassPlural');
+      glassesEl.textContent = t('onboarding.glassesApprox', { count: g, word });
     }
   });
   rangeEl?.addEventListener('change', () => {
@@ -469,9 +492,9 @@ export function renderSettingsView(mainEl, store, handlers) {
     store.updateSettings({ smartReminders: enabled });
     if (enabled && 'Notification' in window && Notification.permission === 'default') {
       const perm = await Notification.requestPermission().catch(() => 'denied');
-      showToast(perm === 'granted' ? 'Promemoria attivati' : 'Promemoria salvati (notifiche browser disattivate)');
+      showToast(perm === 'granted' ? t('toast.remindersOn') : t('toast.remindersSavedNoBrowser'));
     } else {
-      showToast(enabled ? 'Promemoria intelligenti attivi' : 'Promemoria disattivati');
+      showToast(enabled ? t('toast.remindersActive') : t('toast.remindersOff'));
     }
   });
 
@@ -490,7 +513,7 @@ export function renderSettingsView(mainEl, store, handlers) {
     btn.addEventListener('click', () => {
       const updated = store.updateSettings({ intervalMinutes: Number(btn.dataset.interval) });
       handlers.onRefresh();
-      showToast(`Intervallo aggiornato: ogni ${updated.intervalMinutes} min`);
+      showToast(t('toast.intervalUpdated', { min: updated.intervalMinutes }));
     });
   });
 
@@ -498,8 +521,8 @@ export function renderSettingsView(mainEl, store, handlers) {
     playBloop(true);
     showToast(
       store.getState().settings.soundEnabled
-        ? 'Anteprima suono riprodotta'
-        : 'Anteprima suono (suoni interattivi disattivati)'
+        ? t('toast.soundPlayed')
+        : t('toast.soundPlayedMuted')
     );
   });
 
@@ -507,13 +530,24 @@ export function renderSettingsView(mainEl, store, handlers) {
     onSelectMascot: handlers.onSelectMascot
   });
 
+  mainEl.querySelector('#select-language')?.addEventListener('change', (e) => {
+    const nextLang = setLanguage(e.target.value);
+    const opt = LANGUAGE_OPTIONS.find((item) => item.code === nextLang);
+    handlers.onLanguageChange?.(nextLang);
+    showToast(t('toast.languageSet', { language: opt ? opt.label : nextLang }));
+  });
+
   mainEl.querySelectorAll('[data-theme-opt]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const updated = store.updateSettings({ theme: btn.dataset.themeOpt });
       handlers.onThemeChange?.(updated.theme);
       handlers.onRefresh();
-      const labels = { system: 'Sistema', light: 'Chiaro', dark: 'Scuro' };
-      showToast(`Tema impostato su ${labels[updated.theme] || 'Sistema'}`);
+      const labels = {
+        system: t('onboarding.themeSystem'),
+        light: t('onboarding.themeLight'),
+        dark: t('onboarding.themeDark')
+      };
+      showToast(t('toast.themeSet', { theme: labels[updated.theme] || t('onboarding.themeSystem') }));
     });
   });
 
@@ -521,14 +555,14 @@ export function renderSettingsView(mainEl, store, handlers) {
     btn.addEventListener('click', () => {
       const updated = store.updateSettings({ unit: btn.dataset.unit });
       handlers.onRefresh();
-      showToast(`Unità impostata su ${updated.unit === 'oz' ? 'fl oz' : 'ml'}`);
+      showToast(t('toast.unitSet', { unit: updated.unit === 'oz' ? 'fl oz' : 'ml' }));
     });
   });
 
   mainEl.querySelector('#toggle-sound')?.addEventListener('change', (e) => {
     const updated = store.updateSettings({ soundEnabled: e.target.checked });
     handlers.onRefresh();
-    showToast(updated.soundEnabled ? 'Suoni interattivi attivati' : 'Suoni interattivi disattivati');
+    showToast(updated.soundEnabled ? t('toast.soundsOn') : t('toast.soundsOff'));
   });
 
   mainEl.querySelector('#btn-export-backup')?.addEventListener('click', () => {
@@ -542,7 +576,7 @@ export function renderSettingsView(mainEl, store, handlers) {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    showToast('Backup JSON esportato');
+    showToast(t('toast.backupExported'));
   });
 
   const fileInput = mainEl.querySelector('#input-import-file');
@@ -555,14 +589,14 @@ export function renderSettingsView(mainEl, store, handlers) {
     if (!file) return;
     try {
       if (file.size > MAX_IMPORT_BYTES) {
-        throw new Error('File troppo grande (massimo 2 MB). Seleziona un backup JSON di HydroPop.');
+        throw new Error(t('toast.backupTooLarge'));
       }
       const text = await file.text();
       store.importBackupJson(text);
       handlers.onStateReplaced();
-      showToast('Backup importato correttamente');
+      showToast(t('toast.backupImported'));
     } catch (err) {
-      showToast(err?.message || 'Impossibile leggere il file JSON selezionato.', 'error');
+      showToast(err?.message || t('toast.backupReadError'), 'error');
     } finally {
       fileInput.value = '';
     }

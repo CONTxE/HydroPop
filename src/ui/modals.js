@@ -1,12 +1,16 @@
 import {
+  getDrinkLabel,
   getDrinkMeta,
   getModalBuiltinPresets,
+  getPresetLabel,
   inferContainerKind
 } from '../drinks.js';
+import { t } from '../i18n.js';
 import {
   EVOLUTION_LEVELS,
   URINE_CHECK_LEVELS,
-  getUrineCheckMeta
+  getLocalizedLevelMeta,
+  getLocalizedUrineCheck
 } from '../state.js';
 import { getFaceMarkup, renderMascotSVG } from '../mascots.js';
 import { renderContainerSvg } from './drinkIcons.js';
@@ -105,13 +109,14 @@ export function closeModal() {
 }
 
 export function renderEvolutionCardsHtml({ selectedMascot }, prog) {
-  return EVOLUTION_LEVELS.map((lvl) => {
+  return EVOLUTION_LEVELS.map((rawLvl) => {
+    const lvl = getLocalizedLevelMeta(rawLvl);
     const unlocked = lvl.level <= prog.unlockedLevel;
     const selected = selectedMascot === lvl.level;
     const statusLabel = unlocked
       ? selected
-        ? 'Attiva nella Home'
-        : 'Tocca per selezionare'
+        ? t('modal.evoActive')
+        : t('modal.evoSelect')
       : lvl.hint;
 
     return `
@@ -122,7 +127,7 @@ export function renderEvolutionCardsHtml({ selectedMascot }, prog) {
         data-unlocked="${unlocked}"
         aria-pressed="${selected}"
       >
-        <span class="mascot-card__lvl">Lv. ${lvl.level}</span>
+        <span class="mascot-card__lvl">${escapeHtml(t('common.levelShort'))} ${lvl.level}</span>
         ${
           selected
             ? `<span class="mascot-card__status mascot-card__status--active" aria-hidden="true"><span class="material-symbols-outlined">check</span></span>`
@@ -149,24 +154,24 @@ export function bindEvolutionCards(container, { onSelectMascot }) {
 }
 
 export function openLevelUnlockModal(levelMeta) {
+  const lvl = getLocalizedLevelMeta(levelMeta);
   openModal(
     `
     <div class="unlock-modal">
       <div class="unlock-modal__badge">
         <span class="material-symbols-outlined icon-filled">auto_awesome</span>
-        <span>Nuovo traguardo sbloccato</span>
+        <span>${escapeHtml(t('modal.unlockBadge'))}</span>
       </div>
-      <h3 class="headline-lg" id="modal-title-unlock">Livello ${levelMeta.level}: ${escapeHtml(levelMeta.name)}</h3>
+      <h3 class="headline-lg" id="modal-title-unlock">${escapeHtml(t('modal.unlockTitle', { level: lvl.level, name: lvl.name }))}</h3>
       <div class="unlock-modal__stage">
         <div class="mascot-shadow"></div>
-        ${renderMascotSVG(levelMeta.level, 100, 'modal')}
+        ${renderMascotSVG(lvl.level, 100, 'modal')}
       </div>
       <p class="modal-copy">
-        Hai completato <strong>${levelMeta.daysRequired} giorni</strong> al 100% del tuo obiettivo.
-        La nuova mascotte è già attiva nella schermata Oggi.
+        ${t('modal.unlockCopy', { days: lvl.daysRequired })}
       </p>
       <button type="button" class="btn-primary btn-full" id="btn-unlock-ok" data-autofocus>
-        Continua
+        ${escapeHtml(t('common.continue'))}
       </button>
     </div>
     `,
@@ -182,6 +187,7 @@ export function openCustomAmountModal(
   { onAddWater, onSaveCustomPreset, onDeleteCustomPreset }
 ) {
   const drink = getDrinkMeta(selectedDrink);
+  const drinkLabel = getDrinkLabel(drink.id);
   const isOz = unit === 'oz';
   const minVal = isOz ? 0.5 : 10;
   const maxVal = isOz ? 170 : 5000;
@@ -189,7 +195,10 @@ export function openCustomAmountModal(
   const stepVal = isOz ? '0.5' : '10';
   const unitLabel = isOz ? 'fl oz' : 'ml';
 
-  const builtinPresets = getModalBuiltinPresets(drink.id);
+  const builtinPresets = getModalBuiltinPresets(drink.id).map((p) => ({
+    ...p,
+    label: getPresetLabel(p)
+  }));
 
   const renderPresetsStrip = () => {
     const saved = (getCustomPresets() || []).map((p) => ({
@@ -215,7 +224,7 @@ export function openCustomAmountModal(
           </button>
           ${
             p.isSaved
-              ? `<button type="button" class="custom-preset-del" data-del-preset="${escapeHtml(p.id)}" aria-label="Rimuovi ${escapeHtml(p.label)}">×</button>`
+              ? `<button type="button" class="custom-preset-del" data-del-preset="${escapeHtml(p.id)}" aria-label="${escapeHtml(t('modal.customRemoveAria', { label: p.label }))}">×</button>`
               : ''
           }
         </div>
@@ -228,19 +237,19 @@ export function openCustomAmountModal(
     `
     <form class="modal-form" id="form-custom-amount" novalidate>
       <div class="modal-header">
-        <h3 class="headline-md" id="modal-title-custom">Aggiungi quantità</h3>
+        <h3 class="headline-md" id="modal-title-custom">${escapeHtml(t('modal.customTitle'))}</h3>
         <p class="modal-copy">
-          Bevanda attiva: <strong>${escapeHtml(drink.label)}</strong> (${Math.round(drink.factor * 100)}% idratazione)
+          ${t('modal.customActiveDrink', { drink: escapeHtml(drinkLabel), pct: Math.round(drink.factor * 100) })}
         </p>
       </div>
       <div class="custom-presets-group">
-        <span class="field-label">Scelte rapide</span>
+        <span class="field-label">${escapeHtml(t('modal.customQuickChoices'))}</span>
         <div class="custom-presets-grid" id="custom-presets-strip">
           ${renderPresetsStrip()}
         </div>
       </div>
       <div class="field-group">
-        <label class="field-label" for="custom-ml-input">Quantità (${unitLabel})</label>
+        <label class="field-label" for="custom-ml-input">${escapeHtml(t('modal.customAmountLabel', { unit: unitLabel }))}</label>
         <input
           id="custom-ml-input"
           class="field-input"
@@ -254,22 +263,22 @@ export function openCustomAmountModal(
           data-autofocus
           required
         />
-        <span class="field-hint">Valore consentito: da ${minVal} a ${maxVal} ${unitLabel}</span>
+        <span class="field-hint">${escapeHtml(t('modal.customAllowedRange', { min: minVal, max: maxVal, unit: unitLabel }))}</span>
         <span class="field-error" id="custom-ml-error" role="alert" hidden></span>
       </div>
       <div class="field-group">
-        <label class="field-label" for="custom-label-input">Etichetta (opzionale)</label>
+        <label class="field-label" for="custom-label-input">${escapeHtml(t('modal.customLabelOpt'))}</label>
         <input
           id="custom-label-input"
           class="field-input"
           type="text"
           maxlength="40"
-          placeholder="Es. Borraccia palestra"
+          placeholder="${escapeHtml(t('modal.customLabelPlaceholder'))}"
         />
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" id="modal-cancel">Annulla</button>
-        <button type="submit" class="btn-primary">Aggiungi</button>
+        <button type="button" class="btn-secondary" id="modal-cancel">${escapeHtml(t('common.cancel'))}</button>
+        <button type="submit" class="btn-primary">${escapeHtml(t('common.add'))}</button>
       </div>
     </form>
     `,
@@ -331,7 +340,7 @@ export function openCustomAmountModal(
         e.preventDefault();
         const rawVal = Number.parseFloat(amountInput.value.replace(',', '.'));
         if (!Number.isFinite(rawVal) || rawVal < minVal || rawVal > maxVal) {
-          errorEl.textContent = `Inserisci una quantità tra ${minVal} e ${maxVal} ${unitLabel}.`;
+          errorEl.textContent = t('modal.customErrRange', { min: minVal, max: maxVal, unit: unitLabel });
           errorEl.hidden = false;
           amountInput.setAttribute('aria-invalid', 'true');
           amountInput.focus();
@@ -345,7 +354,7 @@ export function openCustomAmountModal(
         if (rawLabel && !selectedBuiltin) {
           onSaveCustomPreset({ label: rawLabel, ml: clampedMl, drinkId: effectiveDrinkId });
         }
-        const label = rawLabel || `${getDrinkMeta(effectiveDrinkId).label} personalizzata`;
+        const label = rawLabel || t('modal.customFallbackLabel', { drink: getDrinkLabel(effectiveDrinkId) });
         closeModal();
         onAddWater(clampedMl, label, effectiveDrinkId);
       });
@@ -358,17 +367,17 @@ export function openEvolutionModal({ selectedMascot, prog }, { onSelectMascot })
   openModal(
     `
     <div class="modal-header modal-header--row">
-      <h3 class="headline-md" id="modal-title-evo">Galleria Livelli</h3>
-      <span class="pill-metric">${prog.completedDays} ${prog.completedDays === 1 ? 'giorno' : 'giorni'} al 100%</span>
+      <h3 class="headline-md" id="modal-title-evo">${escapeHtml(t('modal.evoTitle'))}</h3>
+      <span class="pill-metric">${prog.completedDays} ${escapeHtml(prog.completedDays === 1 ? t('common.day') : t('common.days'))} 100%</span>
     </div>
     <p class="modal-copy">
-      Completa il tuo obiettivo giornaliero per sbloccare tutte e 6 le mascotte. Tocca una forma sbloccata per usarla nella schermata Oggi.
+      ${escapeHtml(t('modal.evoDesc'))}
     </p>
     <div class="mascot-grid mascot-grid--modal">
       ${renderEvolutionCardsHtml({ selectedMascot }, prog)}
     </div>
     <div class="modal-actions">
-      <button type="button" class="btn-primary btn-full" id="modal-close-evo" data-autofocus>Chiudi</button>
+      <button type="button" class="btn-primary btn-full" id="modal-close-evo" data-autofocus>${escapeHtml(t('common.close'))}</button>
     </div>
     `,
     (sheet) => {
@@ -386,18 +395,19 @@ export function openEvolutionModal({ selectedMascot, prog }, { onSelectMascot })
 }
 
 export function openProfileModal({ name }, { onSaveProfile }) {
+  const displayName = name === 'Ospite' ? t('common.guestName') : name;
   openModal(
     `
     <form class="modal-form" id="form-profile" novalidate>
-      <h3 class="headline-md" id="modal-title-profile">Modifica profilo</h3>
+      <h3 class="headline-md" id="modal-title-profile">${escapeHtml(t('modal.profileTitle'))}</h3>
       <div class="field-group">
-        <label class="field-label" for="profile-name-input">Il tuo nome</label>
+        <label class="field-label" for="profile-name-input">${escapeHtml(t('modal.profileNameLabel'))}</label>
         <input
           id="profile-name-input"
           class="field-input"
           type="text"
           maxlength="24"
-          value="${escapeHtml(name)}"
+          value="${escapeHtml(displayName)}"
           aria-describedby="profile-name-error"
           data-autofocus
           required
@@ -405,8 +415,8 @@ export function openProfileModal({ name }, { onSaveProfile }) {
         <span class="field-error" id="profile-name-error" role="alert" hidden></span>
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" id="modal-cancel">Annulla</button>
-        <button type="submit" class="btn-primary">Salva nome</button>
+        <button type="button" class="btn-secondary" id="modal-cancel">${escapeHtml(t('common.cancel'))}</button>
+        <button type="submit" class="btn-primary">${escapeHtml(t('modal.profileSave'))}</button>
       </div>
     </form>
     `,
@@ -425,7 +435,7 @@ export function openProfileModal({ name }, { onSaveProfile }) {
         e.preventDefault();
         const nextName = input.value.trim().slice(0, 24);
         if (!nextName) {
-          errorEl.textContent = 'Inserisci un nome di almeno 1 carattere.';
+          errorEl.textContent = t('modal.profileErrEmpty');
           errorEl.hidden = false;
           input.setAttribute('aria-invalid', 'true');
           input.focus();
@@ -444,13 +454,13 @@ export function openLifestyleModal({ weightKg, activity }, { onSaveLifestyle }) 
     `
     <form class="modal-form" id="form-lifestyle" novalidate>
       <div class="modal-header">
-        <h3 class="headline-md" id="modal-title-lifestyle">Calcolo idrico smart</h3>
+        <h3 class="headline-md" id="modal-title-lifestyle">${escapeHtml(t('modal.lifestyleTitle'))}</h3>
         <p class="modal-copy">
-          Stima il tuo obiettivo giornaliero consigliato in base a peso e livello di attività.
+          ${escapeHtml(t('modal.lifestyleCopy'))}
         </p>
       </div>
       <div class="field-group">
-        <label class="field-label" for="calc-weight">Peso corporeo (kg)</label>
+        <label class="field-label" for="calc-weight">${escapeHtml(t('modal.lifestyleWeight'))}</label>
         <input
           id="calc-weight"
           class="field-input"
@@ -466,16 +476,16 @@ export function openLifestyleModal({ weightKg, activity }, { onSaveLifestyle }) 
         <span class="field-error" id="calc-weight-error" role="alert" hidden></span>
       </div>
       <div class="field-group">
-        <label class="field-label" for="calc-activity">Livello di attività</label>
+        <label class="field-label" for="calc-activity">${escapeHtml(t('modal.lifestyleActivity'))}</label>
         <select id="calc-activity" class="field-input">
-          <option value="light" ${activity === 'light' ? 'selected' : ''}>Leggera (ufficio o camminate)</option>
-          <option value="moderate" ${activity === 'moderate' ? 'selected' : ''}>Moderata (sport 2-3 volte a settimana)</option>
-          <option value="active" ${activity === 'active' ? 'selected' : ''}>Intensa (allenamento quotidiano)</option>
+          <option value="light" ${activity === 'light' ? 'selected' : ''}>${escapeHtml(t('modal.lifestyleLightOpt'))}</option>
+          <option value="moderate" ${activity === 'moderate' ? 'selected' : ''}>${escapeHtml(t('modal.lifestyleModerateOpt'))}</option>
+          <option value="active" ${activity === 'active' ? 'selected' : ''}>${escapeHtml(t('modal.lifestyleActiveOpt'))}</option>
         </select>
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" id="modal-cancel">Annulla</button>
-        <button type="submit" class="btn-primary">Applica obiettivo</button>
+        <button type="button" class="btn-secondary" id="modal-cancel">${escapeHtml(t('common.cancel'))}</button>
+        <button type="submit" class="btn-primary">${escapeHtml(t('modal.lifestyleApply'))}</button>
       </div>
     </form>
     `,
@@ -495,7 +505,7 @@ export function openLifestyleModal({ weightKg, activity }, { onSaveLifestyle }) 
         e.preventDefault();
         const rawWeight = Number(weightInput.value);
         if (!Number.isFinite(rawWeight) || rawWeight < 35 || rawWeight > 160) {
-          errorEl.textContent = 'Inserisci un peso compreso tra 35 e 160 kg.';
+          errorEl.textContent = t('modal.lifestyleErrWeight');
           errorEl.hidden = false;
           weightInput.setAttribute('aria-invalid', 'true');
           weightInput.focus();
@@ -570,7 +580,8 @@ export function openUrineCheckModal({ existingCheck, hasSupplements: initialSupp
   let selectedId = existingCheck ? existingCheck.level : 'light_yellow';
   let hasSupplements = Boolean(initialSupplements);
 
-  const renderFeedback = (lvl) => {
+  const renderFeedback = (rawLvl) => {
+    const lvl = getLocalizedUrineCheck(rawLvl);
     const isAction = lvl.actionMl > 0;
     return `
       <div class="urine-feedback__top">
@@ -579,7 +590,7 @@ export function openUrineCheckModal({ existingCheck, hasSupplements: initialSupp
       </div>
       <p class="urine-feedback__desc">${escapeHtml(lvl.description)}</p>
       <label class="urine-supplements-row" for="toggle-urine-supplements">
-        <span class="urine-supplements-text">Ho assunto multivitaminici / vitamine B oggi</span>
+        <span class="urine-supplements-text">${escapeHtml(t('modal.urineSupplements'))}</span>
         <span class="switch">
           <input type="checkbox" id="toggle-urine-supplements" ${hasSupplements ? 'checked' : ''} />
           <span class="switch-track"></span>
@@ -605,16 +616,17 @@ export function openUrineCheckModal({ existingCheck, hasSupplements: initialSupp
 
       <div class="modal-header modal-header--row">
         <div class="modal-header">
-          <h3 class="headline-md" id="modal-title-urine">Check Idratazione</h3>
-          <p class="muted-sm">Confronta solo se noti cambiamenti</p>
+          <h3 class="headline-md" id="modal-title-urine">${escapeHtml(t('modal.urineTitle'))}</h3>
+          <p class="muted-sm">${escapeHtml(t('modal.urineSubtitle'))}</p>
         </div>
-        <button type="button" class="icon-circle-btn" id="btn-urine-close" aria-label="Chiudi">
+        <button type="button" class="icon-circle-btn" id="btn-urine-close" aria-label="${escapeHtml(t('common.close'))}">
           <span class="material-symbols-outlined" aria-hidden="true">close</span>
         </button>
       </div>
 
-      <div class="urine-swatch-list" role="radiogroup" aria-label="Scala cromatica idratazione">
-        ${URINE_CHECK_LEVELS.map((lvl) => {
+      <div class="urine-swatch-list" role="radiogroup" aria-label="${escapeHtml(t('modal.urineScaleAria'))}">
+        ${URINE_CHECK_LEVELS.map((rawLvl) => {
+          const lvl = getLocalizedUrineCheck(rawLvl);
           const isSelected = lvl.id === selectedId;
           const isDark = lvl.id === 'brown';
           return `
@@ -640,7 +652,7 @@ export function openUrineCheckModal({ existingCheck, hasSupplements: initialSupp
       </div>
 
       <div class="urine-feedback-card" id="urine-feedback-card">
-        ${renderFeedback(getUrineCheckMeta(selectedId))}
+        ${renderFeedback(getLocalizedUrineCheck(selectedId))}
       </div>
     </div>
     `,
@@ -655,7 +667,7 @@ export function openUrineCheckModal({ existingCheck, hasSupplements: initialSupp
           hasSupplements = Boolean(supToggle.checked);
         });
         sheet.querySelector('#btn-urine-confirm')?.addEventListener('click', () => {
-          const level = getUrineCheckMeta(selectedId);
+          const level = getLocalizedUrineCheck(selectedId);
           closeModal();
           onConfirm({ level, hasSupplements });
         });
@@ -671,7 +683,7 @@ export function openUrineCheckModal({ existingCheck, hasSupplements: initialSupp
             el.setAttribute('aria-checked', String(active));
           });
           if (feedbackCard) {
-            feedbackCard.innerHTML = renderFeedback(getUrineCheckMeta(selectedId));
+            feedbackCard.innerHTML = renderFeedback(getLocalizedUrineCheck(selectedId));
             bindFeedbackControls();
           }
         });
@@ -685,15 +697,14 @@ export function openResetConfirmModal({ onConfirmReset }) {
   openModal(
     `
     <div class="modal-header">
-      <h3 class="headline-md" id="modal-title-reset">Azzerare tutti i dati?</h3>
+      <h3 class="headline-md" id="modal-title-reset">${escapeHtml(t('modal.resetTitle'))}</h3>
       <p class="modal-copy">
-        Cancellerai lo storico, la serie attuale e ripartirai da 0 ml al Livello 0.
-        Puoi esportare prima un backup JSON per salvare i progressi.
+        ${escapeHtml(t('modal.resetCopy'))}
       </p>
     </div>
     <div class="modal-actions">
-      <button type="button" class="btn-secondary" id="m-cancel-reset" data-autofocus>Annulla</button>
-      <button type="button" class="btn-danger" id="m-confirm-reset">Azzera dati</button>
+      <button type="button" class="btn-secondary" id="m-cancel-reset" data-autofocus>${escapeHtml(t('common.cancel'))}</button>
+      <button type="button" class="btn-danger" id="m-confirm-reset">${escapeHtml(t('modal.resetConfirm'))}</button>
     </div>
     `,
     (sheet) => {
@@ -711,46 +722,40 @@ export function openPrivacyPolicyModal({ onBack = null } = {}) {
   openModal(
     `
     <div class="modal-header modal-header--row">
-      <h3 class="headline-md" id="modal-title-privacy">Privacy Policy</h3>
-      <button type="button" class="icon-circle-btn" id="btn-privacy-close" aria-label="Chiudi">
+      <h3 class="headline-md" id="modal-title-privacy">${escapeHtml(t('modal.privacyTitle'))}</h3>
+      <button type="button" class="icon-circle-btn" id="btn-privacy-close" aria-label="${escapeHtml(t('common.close'))}">
         <span class="material-symbols-outlined" aria-hidden="true">close</span>
       </button>
     </div>
     <div class="privacy-body">
       <div class="privacy-block">
-        <h4 class="privacy-block__title">1. Modalità ospite locale</h4>
+        <h4 class="privacy-block__title">${escapeHtml(t('modal.privacy1Title'))}</h4>
         <p class="modal-copy">
-          Senza account, tutti i dati (sorsi, obiettivo giornaliero, peso, check idratazione e preferenze)
-          restano salvati esclusivamente nella memoria locale del dispositivo (<code>localStorage</code>) e non lasciano mai il browser.
+          ${t('modal.privacy1Copy')}
         </p>
       </div>
       <div class="privacy-block">
-        <h4 class="privacy-block__title">2. Account &amp; Cloud Sync</h4>
+        <h4 class="privacy-block__title">${escapeHtml(t('modal.privacy2Title'))}</h4>
         <p class="modal-copy">
-          Se scegli di registrarti, la tua email e il documento dei tuoi progressi idrici vengono salvati
-          su <strong>Supabase</strong> al solo scopo di sincronizzare l'app tra telefono, iPad e altri dispositivi.
-          L'accesso è protetto da Row Level Security (RLS): solo il tuo account autenticato può leggere o modificare i tuoi dati.
+          ${t('modal.privacy2Copy')}
         </p>
       </div>
       <div class="privacy-block">
-        <h4 class="privacy-block__title">3. Nessun tracciamento</h4>
+        <h4 class="privacy-block__title">${escapeHtml(t('modal.privacy3Title'))}</h4>
         <p class="modal-copy">
-          HydroPop non utilizza pubblicità, cookie di profilazione o servizi di analytics di terze parti,
-          né cede o vende alcun dato personale.
+          ${t('modal.privacy3Copy')}
         </p>
       </div>
       <div class="privacy-block">
-        <h4 class="privacy-block__title">4. Esportazione ed eliminazione</h4>
+        <h4 class="privacy-block__title">${escapeHtml(t('modal.privacy4Title'))}</h4>
         <p class="modal-copy">
-          Puoi esportare in ogni momento una copia completa dei tuoi dati in formato JSON dalle Impostazioni,
-          oppure eliminare definitivamente l'account e tutti i dati salvati sul cloud tramite il pulsante
-          <strong>Elimina account e dati</strong>.
+          ${t('modal.privacy4Copy')}
         </p>
       </div>
     </div>
     <div class="modal-actions">
       <button type="button" class="btn-primary btn-full" id="btn-privacy-ok" data-autofocus>
-        ${onBack ? 'Torna indietro' : 'Ho capito'}
+        ${escapeHtml(onBack ? t('modal.privacyBack') : t('modal.privacyGotIt'))}
       </button>
     </div>
     `,
@@ -783,22 +788,22 @@ export function openAuthModal(
     const isReset = mode === 'reset';
 
     const titleText = isReset
-      ? 'Recupera password'
+      ? t('auth.titleReset')
       : isSignup
-        ? 'Crea account'
-        : 'Accedi a HydroPop';
+        ? t('auth.titleSignup')
+        : t('auth.titleLogin');
     const subtitleText = isReset
-      ? 'Ti invieremo un link via email per impostare una nuova password.'
+      ? t('auth.subReset')
       : isSignup
-        ? 'Sincronizza i tuoi dati tra telefono e iPad e salva gli eventuali progressi locali.'
-        : 'Accedi per sincronizzare telefono e iPad. I dati locali verranno uniti automaticamente.';
+        ? t('auth.subSignup')
+        : t('auth.subLogin');
 
     return `
       <div class="modal-header modal-header--row">
         <div class="modal-header">
-          <h3 class="headline-md" id="modal-title-auth">${titleText}</h3>
+          <h3 class="headline-md" id="modal-title-auth">${escapeHtml(titleText)}</h3>
         </div>
-        <button type="button" class="icon-circle-btn" id="btn-auth-close" aria-label="Chiudi" ${busy ? 'disabled' : ''}>
+        <button type="button" class="icon-circle-btn" id="btn-auth-close" aria-label="${escapeHtml(t('common.close'))}" ${busy ? 'disabled' : ''}>
           <span class="material-symbols-outlined" aria-hidden="true">close</span>
         </button>
       </div>
@@ -806,26 +811,26 @@ export function openAuthModal(
       ${
         !isReset
           ? `
-          <div class="segmented segmented--2" role="tablist" aria-label="Modalità account">
-            <button type="button" class="segmented__btn ${isLogin ? 'is-active' : ''}" role="tab" aria-selected="${isLogin}" data-auth-mode="login" ${busy ? 'disabled' : ''}>Accedi</button>
-            <button type="button" class="segmented__btn ${isSignup ? 'is-active' : ''}" role="tab" aria-selected="${isSignup}" data-auth-mode="signup" ${busy ? 'disabled' : ''}>Registrati</button>
+          <div class="segmented segmented--2" role="tablist" aria-label="${escapeHtml(t('auth.modeAria'))}">
+            <button type="button" class="segmented__btn ${isLogin ? 'is-active' : ''}" role="tab" aria-selected="${isLogin}" data-auth-mode="login" ${busy ? 'disabled' : ''}>${escapeHtml(t('auth.tabLogin'))}</button>
+            <button type="button" class="segmented__btn ${isSignup ? 'is-active' : ''}" role="tab" aria-selected="${isSignup}" data-auth-mode="signup" ${busy ? 'disabled' : ''}>${escapeHtml(t('auth.tabSignup'))}</button>
           </div>
           `
           : ''
       }
 
-      <p class="modal-copy">${subtitleText}</p>
+      <p class="modal-copy">${escapeHtml(subtitleText)}</p>
 
       <form class="modal-form" id="form-auth" novalidate>
         <div class="field-group">
-          <label class="field-label" for="auth-email">Email</label>
+          <label class="field-label" for="auth-email">${escapeHtml(t('auth.emailLabel'))}</label>
           <input
             id="auth-email"
             class="field-input"
             type="email"
             inputmode="email"
             autocomplete="email"
-            placeholder="nome@esempio.com"
+            placeholder="${escapeHtml(t('auth.emailPlaceholder'))}"
             value="${escapeHtml(currentEmail)}"
             data-autofocus
             required
@@ -837,10 +842,10 @@ export function openAuthModal(
             ? `
             <div class="field-group">
               <div class="field-label-row">
-                <label class="field-label" for="auth-password">Password</label>
+                <label class="field-label" for="auth-password">${escapeHtml(t('auth.pwLabel'))}</label>
                 ${
                   isLogin
-                    ? `<button type="button" class="text-link-btn" id="btn-auth-forgot" ${busy ? 'disabled' : ''}>Password dimenticata?</button>`
+                    ? `<button type="button" class="text-link-btn" id="btn-auth-forgot" ${busy ? 'disabled' : ''}>${escapeHtml(t('auth.forgotPw'))}</button>`
                     : ''
                 }
               </div>
@@ -851,14 +856,14 @@ export function openAuthModal(
                   type="${showPassword ? 'text' : 'password'}"
                   autocomplete="${isSignup ? 'new-password' : 'current-password'}"
                   minlength="6"
-                  placeholder="${isSignup ? 'Almeno 6 caratteri' : 'La tua password'}"
+                  placeholder="${escapeHtml(isSignup ? t('auth.pwPlaceholderSignup') : t('auth.pwPlaceholderLogin'))}"
                   required
                 />
                 <button
                   type="button"
                   class="input-trailing-btn"
                   id="btn-toggle-pw"
-                  aria-label="${showPassword ? 'Nascondi password' : 'Mostra password'}"
+                  aria-label="${escapeHtml(showPassword ? t('auth.pwHideAria') : t('auth.pwShowAria'))}"
                 >
                   <span class="material-symbols-outlined" aria-hidden="true">${showPassword ? 'visibility_off' : 'visibility'}</span>
                 </button>
@@ -873,26 +878,26 @@ export function openAuthModal(
 
         ${
           isSignup
-            ? `<p class="field-hint">Creando un account accetti la <button type="button" class="text-link-btn" id="btn-auth-privacy">Privacy Policy</button> di HydroPop.</p>`
+            ? `<p class="field-hint">${escapeHtml(t('auth.privacyConsentPrefix'))} <button type="button" class="text-link-btn" id="btn-auth-privacy">${escapeHtml(t('settings.privacyPolicy'))}</button> ${escapeHtml(t('auth.privacyConsentSuffix'))}</p>`
             : ''
         }
 
         <div class="modal-actions">
           ${
             isReset
-              ? `<button type="button" class="btn-secondary" id="btn-auth-back-login" ${busy ? 'disabled' : ''}>Torna al login</button>`
-              : `<button type="button" class="btn-secondary" id="btn-auth-cancel" ${busy ? 'disabled' : ''}>Annulla</button>`
+              ? `<button type="button" class="btn-secondary" id="btn-auth-back-login" ${busy ? 'disabled' : ''}>${escapeHtml(t('auth.backToLogin'))}</button>`
+              : `<button type="button" class="btn-secondary" id="btn-auth-cancel" ${busy ? 'disabled' : ''}>${escapeHtml(t('common.cancel'))}</button>`
           }
           <button type="submit" class="btn-primary" id="btn-auth-submit" ${busy ? 'disabled' : ''}>
-            ${
+            ${escapeHtml(
               busy
-                ? 'Attendere…'
+                ? t('auth.wait')
                 : isReset
-                  ? 'Invia email'
+                  ? t('auth.sendEmail')
                   : isSignup
-                    ? 'Crea account'
-                    : 'Accedi'
-            }
+                    ? t('auth.createAccount')
+                    : t('auth.tabLogin')
+            )}
           </button>
         </div>
       </form>
@@ -985,14 +990,14 @@ export function openAuthModal(
       currentEmail = email;
 
       if (!email || !email.includes('@')) {
-        errorMsg = 'Inserisci un indirizzo email valido.';
+        errorMsg = t('auth.errInvalidEmail');
         mount(sheet);
         sheet.querySelector('#auth-email')?.focus();
         return;
       }
 
       if (mode !== 'reset' && password.length < 6) {
-        errorMsg = 'La password deve avere almeno 6 caratteri.';
+        errorMsg = t('auth.errShortPw');
         mount(sheet);
         sheet.querySelector('#auth-password')?.focus();
         return;
@@ -1013,12 +1018,12 @@ export function openAuthModal(
         } else {
           await onSendReset?.(email);
           busy = false;
-          infoMsg = 'Email inviata! Controlla la tua casella di posta per impostare la nuova password.';
+          infoMsg = t('auth.resetSentInfo');
           mount(sheet);
         }
       } catch (err) {
         busy = false;
-        errorMsg = err?.message || 'Si è verificato un errore. Riprova.';
+        errorMsg = err?.message || t('auth.errGeneric');
         mount(sheet);
       }
     });
@@ -1032,38 +1037,38 @@ export function openPasswordRecoveryModal({ onUpdatePassword }) {
     `
     <form class="modal-form" id="form-recovery" novalidate>
       <div class="modal-header">
-        <h3 class="headline-md" id="modal-title-recovery">Imposta nuova password</h3>
-        <p class="modal-copy">Inserisci la nuova password per il tuo account HydroPop.</p>
+        <h3 class="headline-md" id="modal-title-recovery">${escapeHtml(t('recovery.title'))}</h3>
+        <p class="modal-copy">${escapeHtml(t('recovery.copy'))}</p>
       </div>
       <div class="field-group">
-        <label class="field-label" for="recovery-password">Nuova password</label>
+        <label class="field-label" for="recovery-password">${escapeHtml(t('recovery.newPw'))}</label>
         <input
           id="recovery-password"
           class="field-input"
           type="password"
           autocomplete="new-password"
           minlength="6"
-          placeholder="Almeno 6 caratteri"
+          placeholder="${escapeHtml(t('auth.pwPlaceholderSignup'))}"
           data-autofocus
           required
         />
       </div>
       <div class="field-group">
-        <label class="field-label" for="recovery-password-confirm">Conferma password</label>
+        <label class="field-label" for="recovery-password-confirm">${escapeHtml(t('recovery.confirmPw'))}</label>
         <input
           id="recovery-password-confirm"
           class="field-input"
           type="password"
           autocomplete="new-password"
           minlength="6"
-          placeholder="Ripeti la password"
+          placeholder="${escapeHtml(t('recovery.repeatPlaceholder'))}"
           required
         />
       </div>
       <div class="auth-alert auth-alert--error" id="recovery-error" role="alert" hidden></div>
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" id="btn-recovery-cancel">Annulla</button>
-        <button type="submit" class="btn-primary" id="btn-recovery-submit">Salva password</button>
+        <button type="button" class="btn-secondary" id="btn-recovery-cancel">${escapeHtml(t('common.cancel'))}</button>
+        <button type="submit" class="btn-primary" id="btn-recovery-submit">${escapeHtml(t('recovery.savePw'))}</button>
       </div>
     </form>
     `,
@@ -1080,13 +1085,13 @@ export function openPasswordRecoveryModal({ onUpdatePassword }) {
         const v1 = pw1?.value || '';
         const v2 = pw2?.value || '';
         if (v1.length < 6) {
-          errEl.textContent = 'La password deve avere almeno 6 caratteri.';
+          errEl.textContent = t('auth.errShortPw');
           errEl.hidden = false;
           pw1?.focus();
           return;
         }
         if (v1 !== v2) {
-          errEl.textContent = 'Le due password non coincidono.';
+          errEl.textContent = t('recovery.errMismatch');
           errEl.hidden = false;
           pw2?.focus();
           return;
@@ -1094,17 +1099,17 @@ export function openPasswordRecoveryModal({ onUpdatePassword }) {
         errEl.hidden = true;
         if (submitBtn) {
           submitBtn.disabled = true;
-          submitBtn.textContent = 'Salvataggio…';
+          submitBtn.textContent = t('recovery.saving');
         }
         try {
           await onUpdatePassword?.(v1);
           closeModal();
         } catch (err) {
-          errEl.textContent = err?.message || 'Impossibile aggiornare la password.';
+          errEl.textContent = err?.message || t('recovery.errUpdate');
           errEl.hidden = false;
           if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.textContent = 'Salva password';
+            submitBtn.textContent = t('recovery.savePw');
           }
         }
       });
@@ -1118,20 +1123,19 @@ export function openLogoutConfirmModal({ email, hasPendingChanges, isOnline }, {
   openModal(
     `
     <div class="modal-header">
-      <h3 class="headline-md" id="modal-title-logout">Uscire dall'account?</h3>
+      <h3 class="headline-md" id="modal-title-logout">${escapeHtml(t('logout.title'))}</h3>
       <p class="modal-copy">
-        Disconnetterai <strong>${escapeHtml(email || 'questo account')}</strong> e i dati locali su questo dispositivo verranno azzerati per proteggere la tua privacy.
-        I tuoi progressi restano salvati nel cloud.
+        ${t('logout.copy', { email: escapeHtml(email || t('logout.thisAccount')) })}
       </p>
       ${
         offlineWarning
-          ? `<div class="auth-alert auth-alert--error" role="alert">Attenzione: sei offline e hai modifiche recenti non ancora sincronizzate sul cloud. Uscendo ora andranno perse su questo dispositivo.</div>`
+          ? `<div class="auth-alert auth-alert--error" role="alert">${escapeHtml(t('logout.offlineWarn'))}</div>`
           : ''
       }
     </div>
     <div class="modal-actions">
-      <button type="button" class="btn-secondary" id="m-cancel-logout" data-autofocus>Annulla</button>
-      <button type="button" class="${offlineWarning ? 'btn-danger' : 'btn-primary'}" id="m-confirm-logout">Esci</button>
+      <button type="button" class="btn-secondary" id="m-cancel-logout" data-autofocus>${escapeHtml(t('common.cancel'))}</button>
+      <button type="button" class="${offlineWarning ? 'btn-danger' : 'btn-primary'}" id="m-confirm-logout">${escapeHtml(t('logout.confirm'))}</button>
     </div>
     `,
     (sheet) => {
@@ -1139,7 +1143,7 @@ export function openLogoutConfirmModal({ email, hasPendingChanges, isOnline }, {
       const confirmBtn = sheet.querySelector('#m-confirm-logout');
       confirmBtn?.addEventListener('click', async () => {
         confirmBtn.disabled = true;
-        confirmBtn.textContent = 'Uscita…';
+        confirmBtn.textContent = t('logout.signingOut');
         await onConfirmLogout();
         closeModal();
       });
@@ -1149,29 +1153,29 @@ export function openLogoutConfirmModal({ email, hasPendingChanges, isOnline }, {
 }
 
 export function openDeleteAccountModal({ email, isOnline }, { onConfirmDelete }) {
+  const confirmWord = t('delete.confirmWord');
   openModal(
     `
     <form class="modal-form" id="form-delete-account" novalidate>
       <div class="modal-header">
-        <h3 class="headline-md" id="modal-title-delete-account">Eliminare account e dati?</h3>
+        <h3 class="headline-md" id="modal-title-delete-account">${escapeHtml(t('delete.title'))}</h3>
         <p class="modal-copy">
-          Questa azione è <strong>irreversibile</strong>: cancellerà definitivamente l'account
-          <strong>${escapeHtml(email || '')}</strong>, lo storico idrico nel cloud e i dati su questo dispositivo.
+          ${t('delete.copy', { email: escapeHtml(email || '') })}
         </p>
       </div>
       ${
         !isOnline
-          ? `<div class="auth-alert auth-alert--error" role="alert">Serve una connessione internet per eliminare l'account e i dati dal cloud.</div>`
+          ? `<div class="auth-alert auth-alert--error" role="alert">${escapeHtml(t('delete.offlineErr'))}</div>`
           : `
           <div class="field-group">
-            <label class="field-label" for="delete-confirm-word">Scrivi <strong>ELIMINA</strong> per confermare</label>
+            <label class="field-label" for="delete-confirm-word">${t('delete.confirmPrompt', { word: escapeHtml(confirmWord) })}</label>
             <input
               id="delete-confirm-word"
               class="field-input"
               type="text"
               autocomplete="off"
               autocapitalize="characters"
-              placeholder="ELIMINA"
+              placeholder="${escapeHtml(confirmWord)}"
               data-autofocus
               required
             />
@@ -1180,8 +1184,8 @@ export function openDeleteAccountModal({ email, isOnline }, { onConfirmDelete })
           `
       }
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" id="m-cancel-delete">Annulla</button>
-        <button type="submit" class="btn-danger" id="m-confirm-delete" ${!isOnline ? 'disabled' : ''}>Elimina tutto</button>
+        <button type="button" class="btn-secondary" id="m-cancel-delete">${escapeHtml(t('common.cancel'))}</button>
+        <button type="submit" class="btn-danger" id="m-confirm-delete" ${!isOnline ? 'disabled' : ''}>${escapeHtml(t('delete.confirmBtn'))}</button>
       </div>
     </form>
     `,
@@ -1201,9 +1205,9 @@ export function openDeleteAccountModal({ email, isOnline }, { onConfirmDelete })
         e.preventDefault();
         if (!isOnline) return;
         const val = (wordInput?.value || '').trim().toUpperCase();
-        if (val !== 'ELIMINA') {
+        if (val !== confirmWord.toUpperCase()) {
           if (errorEl) {
-            errorEl.textContent = 'Digita esattamente ELIMINA per confermare.';
+            errorEl.textContent = t('delete.errExactWord', { word: confirmWord });
             errorEl.hidden = false;
           }
           wordInput?.setAttribute('aria-invalid', 'true');
@@ -1212,19 +1216,19 @@ export function openDeleteAccountModal({ email, isOnline }, { onConfirmDelete })
         }
         if (submitBtn) {
           submitBtn.disabled = true;
-          submitBtn.textContent = 'Eliminazione…';
+          submitBtn.textContent = t('delete.deleting');
         }
         try {
           await onConfirmDelete();
           closeModal();
         } catch (err) {
           if (errorEl) {
-            errorEl.textContent = err?.message || 'Impossibile eliminare l’account. Riprova.';
+            errorEl.textContent = err?.message || t('delete.errFailed');
             errorEl.hidden = false;
           }
           if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.textContent = 'Elimina tutto';
+            submitBtn.textContent = t('delete.confirmBtn');
           }
         }
       });

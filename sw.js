@@ -1,10 +1,12 @@
-const CACHE_NAME = 'hydropop-v27';
+const CACHE_NAME = 'hydropop-v28';
 const FONT_CACHE_NAME = 'hydropop-fonts-v1';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './manifest.webmanifest',
+  './translations.js',
+  './src/i18n.js',
   './src/drinks.js',
   './src/storage.js',
   './src/state.js',

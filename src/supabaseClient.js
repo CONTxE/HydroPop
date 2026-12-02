@@ -4,6 +4,8 @@
  * e il client potrà essere ricaricato appena torna la connessione.
  */
 
+import { t } from './i18n.js';
+
 export const SUPABASE_URL = 'https://gubckaieeoaibfyqellz.supabase.co';
 export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Jj2z13-rIlyfCyj_Db_1kg_0FhLSkJJ';
 
@@ -39,7 +41,7 @@ export function getLoadedSupabaseClient() {
   return clientInstance;
 }
 
-export function translateSupabaseError(err, fallback = 'Operazione non riuscita. Riprova.') {
+export function translateSupabaseError(err, fallback = t('err.sbFallback')) {
   if (!err) return fallback;
   const msg = String(err.message || err.error_description || err).toLowerCase();
 
@@ -49,28 +51,28 @@ export function translateSupabaseError(err, fallback = 'Operazione non riuscita.
     msg.includes('load failed') ||
     msg.includes('err_internet_disconnected')
   ) {
-    return 'Sei offline o la rete non risponde. I dati restano al sicuro in locale.';
+    return t('err.sbOffline');
   }
   if (msg.includes('invalid login credentials')) {
-    return 'Email o password non corretti.';
+    return t('err.sbInvalidCreds');
   }
   if (msg.includes('user already registered') || msg.includes('already been registered')) {
-    return 'Esiste già un account con questa email. Prova ad accedere.';
+    return t('err.sbAlreadyRegistered');
   }
   if (msg.includes('password should be at least') || msg.includes('weak_password')) {
-    return 'La password deve avere almeno 6 caratteri.';
+    return t('err.sbWeakPw');
   }
   if (msg.includes('invalid email') || msg.includes('unable to validate email')) {
-    return 'Inserisci un indirizzo email valido.';
+    return t('err.sbInvalidEmail');
   }
   if (msg.includes('rate limit') || msg.includes('too many requests') || msg.includes('email rate limit')) {
-    return 'Troppi tentativi ravvicinati. Attendi qualche minuto e riprova.';
+    return t('err.sbRateLimit');
   }
   if (msg.includes('email not confirmed')) {
-    return 'Email non ancora confermata. Controlla la tua casella di posta.';
+    return t('err.sbEmailNotConfirmed');
   }
   if (msg.includes('same password')) {
-    return 'La nuova password deve essere diversa da quella attuale.';
+    return t('err.sbSamePw');
   }
   return err.message || fallback;
 }

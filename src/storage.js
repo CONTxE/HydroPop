@@ -4,6 +4,7 @@
  */
 
 import { normalizeDrinkId } from './drinks.js';
+import { t } from './i18n.js';
 import { dateKey } from './utils/format.js';
 
 export const STORAGE_KEY = 'hydropop_data_v3';
@@ -472,27 +473,27 @@ export function exportBackupJson(data, clock = defaultClock) {
 
 export function parseBackupJson(jsonText, clock = defaultClock) {
   if (typeof jsonText !== 'string' || !jsonText.trim()) {
-    throw new Error('Il file selezionato è vuoto. Scegli un backup JSON esportato da HydroPop.');
+    throw new Error(t('err.backupEmpty'));
   }
 
   let parsed;
   try {
     parsed = JSON.parse(jsonText);
   } catch {
-    throw new Error('File JSON non valido o danneggiato. Controlla di aver scelto un backup HydroPop.');
+    throw new Error(t('err.backupInvalidJson'));
   }
 
   if (!isPlainObject(parsed)) {
-    throw new Error('Formato backup non riconosciuto: atteso un oggetto JSON HydroPop.');
+    throw new Error(t('err.backupBadFormat'));
   }
 
   if (parsed.app && parsed.app !== 'HydroPop') {
-    throw new Error('Questo file JSON non appartiene a HydroPop.');
+    throw new Error(t('err.backupWrongApp'));
   }
 
   const candidate = isPlainObject(parsed.data) ? parsed.data : parsed;
   if (!isPlainObject(candidate) || !isPlainObject(candidate.logs) || !Number.isFinite(Number(candidate.dailyGoal))) {
-    throw new Error('Backup incompleto: mancano lo storico o l’obiettivo giornaliero.');
+    throw new Error(t('err.backupIncomplete'));
   }
 
   return sanitizeLoadedData(candidate, clock);

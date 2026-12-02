@@ -1,4 +1,5 @@
 import { getDrinkMeta } from './drinks.js';
+import { getLocale, t } from './i18n.js';
 import { dateKey } from './utils/format.js';
 import {
   DEFAULT_PROFILE_NAME,
@@ -152,8 +153,32 @@ export function getUrineCheckMeta(checkId) {
   return URINE_CHECK_LEVELS.find((c) => c.id === checkId) || URINE_CHECK_LEVELS[2];
 }
 
+export function getLocalizedUrineCheck(checkOrId) {
+  const base = typeof checkOrId === 'string' ? getUrineCheckMeta(checkOrId) : checkOrId || URINE_CHECK_LEVELS[2];
+  return {
+    ...base,
+    name: t(`urine.${base.id}.name`),
+    status: t(`urine.${base.id}.status`),
+    description: t(`urine.${base.id}.desc`),
+    actionLabel: t(`urine.${base.id}.action`)
+  };
+}
+
 export function getLevelMeta(levelNum) {
   return EVOLUTION_LEVELS.find((l) => l.level === Number(levelNum)) || EVOLUTION_LEVELS[0];
+}
+
+export function getLocalizedLevelMeta(levelOrMeta) {
+  const base =
+    typeof levelOrMeta === 'object' && levelOrMeta !== null
+      ? levelOrMeta
+      : getLevelMeta(levelOrMeta);
+  return {
+    ...base,
+    name: t(`mascot.${base.key}.name`),
+    shortName: t(`mascot.${base.key}.short`),
+    hint: t(`mascot.${base.key}.hint`)
+  };
 }
 
 export function calculateSmartGoal(weightKg, activity) {
@@ -507,7 +532,7 @@ export function createHydrationStore({
 
   function getDaysWindow(weekOffset = 0) {
     const safeOffset = Math.max(0, Math.floor(Number(weekOffset) || 0));
-    const weekdays = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
+    const locale = getLocale();
     const today = clock.date();
     const tKey = dateKey(today);
     const endDate = new Date(today);
@@ -521,10 +546,12 @@ export function createHydrationStore({
       const totalMl = getDayTotalMl(key);
       const goalMl = getEffectiveDailyGoal(key);
       const urineCheck = getDayUrineCheck(key);
+      const rawShort = d.toLocaleDateString(locale, { weekday: 'short' }).replace(/\.$/, '');
+      const dayShort = rawShort.charAt(0).toUpperCase() + rawShort.slice(1);
       days.push({
         key,
-        dayShort: weekdays[d.getDay()],
-        dateLabel: d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }),
+        dayShort,
+        dateLabel: d.toLocaleDateString(locale, { day: 'numeric', month: 'short' }),
         totalMl,
         goalMl,
         reached: totalMl >= goalMl,
@@ -535,7 +562,7 @@ export function createHydrationStore({
 
     const rangeLabel =
       safeOffset === 0
-        ? 'Ultimi 7 giorni'
+        ? t('history.last7Days')
         : `${days[0].dateLabel} – ${days[days.length - 1].dateLabel}`;
 
     return { days, rangeLabel, weekOffset: safeOffset, isCurrentWeek: safeOffset === 0 };

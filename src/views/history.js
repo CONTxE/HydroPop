@@ -1,4 +1,6 @@
-import { getDrinkMeta } from '../drinks.js';
+import { getDrinkDetail, getDrinkMeta } from '../drinks.js';
+import { t } from '../i18n.js';
+import { getLocalizedUrineCheck } from '../state.js';
 import { escapeHtml, formatTime, formatVolume } from '../utils/format.js';
 import { showToast } from '../ui/toast.js';
 
@@ -32,21 +34,23 @@ export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0,
 
   let footerStatusText;
   if (selectedDay.totalMl === 0) {
-    footerStatusText = 'Nessuna bevuta registrata';
+    footerStatusText = t('history.noSipsRecorded');
   } else if (surplusSelected > 0) {
-    footerStatusText = `Obiettivo superato (+${formatVolume(surplusSelected, unit)})`;
+    footerStatusText = t('history.goalExceeded', { surplus: formatVolume(surplusSelected, unit) });
   } else if (remainingSelected === 0) {
-    footerStatusText = 'Obiettivo raggiunto';
+    footerStatusText = t('history.goalReached');
   } else {
-    footerStatusText = `Mancano ${formatVolume(remainingSelected, unit)}`;
+    footerStatusText = t('history.remaining', { remaining: formatVolume(remainingSelected, unit) });
   }
+
+  const selectedDayCheck = selectedDay.urineCheck ? getLocalizedUrineCheck(selectedDay.urineCheck.level) : null;
 
   mainEl.innerHTML = `
     <div class="view-stack view-fade" data-view="storico">
       <section class="section-stack">
         <div class="view-intro">
-          <h2 class="headline-lg">I tuoi progressi</h2>
-          <p class="view-subtitle">Andamento degli ultimi 7 giorni</p>
+          <h2 class="headline-lg">${escapeHtml(t('history.title'))}</h2>
+          <p class="view-subtitle">${escapeHtml(t('history.subtitle'))}</p>
         </div>
 
         <div class="streak-card">
@@ -55,34 +59,37 @@ export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0,
           </div>
           <div class="streak-text">
             <div class="streak-title">
-              <span class="streak-days tabular-num">${streak} ${streak === 1 ? 'giorno' : 'giorni'}</span>
-              <span class="muted-sm">${streak === 1 ? 'consecutivo' : 'consecutivi'}</span>
+              <span class="streak-days tabular-num">${streak} ${escapeHtml(streak === 1 ? t('common.day') : t('common.days'))}</span>
+              <span class="muted-sm">${escapeHtml(streak === 1 ? t('history.consecutiveSingular') : t('history.consecutivePlural'))}</span>
             </div>
-            <p class="streak-sub">${
+            <p class="streak-sub">${escapeHtml(
               prog.completedDays > 0
-                ? `${prog.completedDays} ${prog.completedDays === 1 ? 'giorno completato' : 'giorni completati'} al 100%`
-                : 'Completa il tuo primo obiettivo giornaliero'
-            }</p>
+                ? t('history.completedDays', {
+                    count: prog.completedDays,
+                    dayWord: prog.completedDays === 1 ? t('history.completedDayWord1') : t('history.completedDayWordN')
+                  })
+                : t('history.completeFirstGoal')
+            )}</p>
           </div>
-          <span class="record-badge tabular-num">Lv. ${prog.unlockedLevel}</span>
+          <span class="record-badge tabular-num">${escapeHtml(t('common.levelShort'))} ${prog.unlockedLevel}</span>
         </div>
       </section>
 
-      <section class="card-surface" aria-label="Grafico idratazione settimanale">
+      <section class="card-surface" aria-label="${escapeHtml(t('history.chartAria'))}">
         <div class="chart-header">
           <div class="chart-title-wrap">
             <span class="dot-primary" aria-hidden="true"></span>
-            <h3 class="section-heading">Idratazione giornaliera</h3>
+            <h3 class="section-heading">${escapeHtml(t('history.dailyHydration'))}</h3>
           </div>
-          <span class="muted-sm tabular-num">Obiettivo ${formatVolume(selectedGoalMl, unit)}</span>
+          <span class="muted-sm tabular-num">${escapeHtml(t('history.goalLabel', { goal: formatVolume(selectedGoalMl, unit) }))}</span>
         </div>
 
-        <div class="week-nav" role="group" aria-label="Navigazione settimane">
-          <button type="button" class="week-nav__btn" id="btn-week-prev" aria-label="Settimana precedente">
+        <div class="week-nav" role="group" aria-label="${escapeHtml(t('history.weekNavAria'))}">
+          <button type="button" class="week-nav__btn" id="btn-week-prev" aria-label="${escapeHtml(t('history.prevWeekAria'))}">
             <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
           </button>
           <span class="week-nav__label">${escapeHtml(win.rangeLabel)}</span>
-          <button type="button" class="week-nav__btn" id="btn-week-next" aria-label="Settimana successiva" ${win.isCurrentWeek ? 'disabled' : ''}>
+          <button type="button" class="week-nav__btn" id="btn-week-next" aria-label="${escapeHtml(t('history.nextWeekAria'))}" ${win.isCurrentWeek ? 'disabled' : ''}>
             <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
           </button>
         </div>
@@ -105,18 +112,19 @@ export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0,
                     : d.reached
                       ? 'bar-capsule--reached'
                       : '';
+                const dCheck = d.urineCheck ? getLocalizedUrineCheck(d.urineCheck.level) : null;
                 return `
                   <button
                     type="button"
                     class="bar-col ${d.isToday ? 'bar-col--today' : ''} ${isSelected ? 'is-selected' : ''}"
                     data-day-key="${d.key}"
                     aria-pressed="${isSelected}"
-                    aria-label="${d.dayShort} ${d.dateLabel}: ${formatVolume(d.totalMl, unit)}"
+                    aria-label="${escapeHtml(d.dayShort)} ${escapeHtml(d.dateLabel)}: ${escapeHtml(formatVolume(d.totalMl, unit))}"
                   >
                     <span class="bar-top-slot" aria-hidden="true">
                       ${
                         d.isToday
-                          ? `<span class="bar-today-tag">Oggi</span>`
+                          ? `<span class="bar-today-tag">${escapeHtml(t('history.todayTag'))}</span>`
                           : d.reached
                             ? `<span class="bar-star"><span class="material-symbols-outlined icon-filled">stars</span></span>`
                             : ''
@@ -128,8 +136,8 @@ export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0,
                       </span>
                     </span>
                     <span class="bar-day">
-                      ${d.dayShort}
-                      ${d.urineCheck ? `<span class="bar-check-dot" style="background:${d.urineCheck.color}" title="Check: ${escapeHtml(d.urineCheck.label)}"></span>` : ''}
+                      ${escapeHtml(d.dayShort)}
+                      ${dCheck ? `<span class="bar-check-dot" style="background:${dCheck.color}" title="${escapeHtml(dCheck.name)}"></span>` : ''}
                     </span>
                   </button>
                 `;
@@ -140,7 +148,7 @@ export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0,
 
         <div class="chart-footer">
           <span class="muted-sm">
-            ${selectedDay.isToday ? 'Totale di oggi' : escapeHtml(selectedDay.dateLabel)}:
+            ${escapeHtml(selectedDay.isToday ? t('history.todayTotal') : selectedDay.dateLabel)}:
             <strong class="tabular-num">${formatVolume(selectedDay.totalMl, unit)}</strong>
           </span>
           <span class="chart-footer__status ${remainingSelected === 0 && selectedDay.totalMl > 0 ? 'is-reached' : ''}">
@@ -150,21 +158,21 @@ export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0,
       </section>
 
       <section class="section-stack">
-        <h3 class="section-heading">Riepilogo settimanale</h3>
+        <h3 class="section-heading">${escapeHtml(t('history.weeklySummary'))}</h3>
         <div class="summary-grid">
           <div class="summary-card">
             <div class="summary-icon summary-icon--primary" aria-hidden="true">
               <span class="material-symbols-outlined">water_full</span>
             </div>
-            <span class="summary-label">Media</span>
+            <span class="summary-label">${escapeHtml(t('history.avg'))}</span>
             <span class="summary-val tabular-num">${hasAnyWeekData ? formatVolume(avgMl, unit, false) : '—'}</span>
-            <span class="muted-sm">${hasAnyWeekData ? (unit === 'oz' ? 'fl oz / g' : 'ml / giorno') : 'Nessun dato'}</span>
+            <span class="muted-sm">${escapeHtml(hasAnyWeekData ? (unit === 'oz' ? t('history.ozPerDay') : t('history.mlPerDay')) : t('common.noData'))}</span>
           </div>
           <div class="summary-card">
             <div class="summary-icon summary-icon--tertiary" aria-hidden="true">
               <span class="material-symbols-outlined">verified</span>
             </div>
-            <span class="summary-label">Obiettivi</span>
+            <span class="summary-label">${escapeHtml(t('history.goals'))}</span>
             <span class="summary-val summary-val--tertiary tabular-num">${reachedCount}/7</span>
             <span class="muted-sm tabular-num">${reachedPct}%</span>
           </div>
@@ -172,24 +180,24 @@ export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0,
             <div class="summary-icon summary-icon--secondary" aria-hidden="true">
               <span class="material-symbols-outlined">emoji_events</span>
             </div>
-            <span class="summary-label">Migliore</span>
-            <span class="summary-val summary-val--secondary">${bestDay ? bestDay.dayShort : '—'}</span>
-            <span class="muted-sm tabular-num">${bestDay ? formatVolume(bestDay.totalMl, unit) : 'Nessun dato'}</span>
+            <span class="summary-label">${escapeHtml(t('history.best'))}</span>
+            <span class="summary-val summary-val--secondary">${bestDay ? escapeHtml(bestDay.dayShort) : '—'}</span>
+            <span class="muted-sm tabular-num">${bestDay ? escapeHtml(formatVolume(bestDay.totalMl, unit)) : escapeHtml(t('common.noData'))}</span>
           </div>
         </div>
       </section>
 
       <section class="section-stack">
         <div class="section-row">
-          <h3 class="section-heading">${selectedDay.isToday ? 'Registro di oggi' : `Registro del ${escapeHtml(selectedDay.dateLabel)}`}</h3>
-          <span class="sips-count tabular-num">${selectedLogs.length} ${selectedLogs.length === 1 ? 'bevuta' : 'bevute'}</span>
+          <h3 class="section-heading">${escapeHtml(selectedDay.isToday ? t('history.todayLog') : t('history.dayLog', { date: selectedDay.dateLabel }))}</h3>
+          <span class="sips-count tabular-num">${selectedLogs.length} ${escapeHtml(selectedLogs.length === 1 ? t('history.drinkSingular') : t('history.drinkPlural'))}</span>
         </div>
         ${
-          selectedDay.urineCheck
+          selectedDayCheck
             ? `
               <div class="history-check-pill">
-                <span class="history-check-dot" style="background:${selectedDay.urineCheck.color}" aria-hidden="true"></span>
-                <span>Check idratazione: <strong>${escapeHtml(selectedDay.urineCheck.label)}</strong> · ${escapeHtml(selectedDay.urineCheck.status)}</span>
+                <span class="history-check-dot" style="background:${selectedDayCheck.color}" aria-hidden="true"></span>
+                <span>${escapeHtml(t('history.hydrationCheck'))} <strong>${escapeHtml(selectedDayCheck.name)}</strong> · ${escapeHtml(selectedDayCheck.status)}</span>
               </div>
             `
             : ''
@@ -203,17 +211,17 @@ export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0,
                   <div class="empty-card__icon" aria-hidden="true">
                     <span class="material-symbols-outlined">water_drop</span>
                   </div>
-                  <p class="empty-card__title">${
-                    selectedDay.isToday ? 'Nessuna bevuta registrata oggi' : 'Nessuna bevuta in questa giornata'
-                  }</p>
-                  <p class="empty-card__copy">${
+                  <p class="empty-card__title">${escapeHtml(
+                    selectedDay.isToday ? t('history.emptyTodayTitle') : t('history.emptyOtherTitle')
+                  )}</p>
+                  <p class="empty-card__copy">${escapeHtml(
                     selectedDay.isToday
-                      ? 'Aggiungi il primo bicchiere dalla schermata Oggi per iniziare a riempire la tua mascotte.'
-                      : 'Seleziona un altro giorno nel grafico o registra una bevuta di oggi.'
-                  }</p>
+                      ? t('history.emptyTodayCopy')
+                      : t('history.emptyOtherCopy')
+                  )}</p>
                   ${
                     selectedDay.isToday
-                      ? `<button type="button" class="btn-primary" id="btn-empty-go-today">Vai a Oggi</button>`
+                      ? `<button type="button" class="btn-primary" id="btn-empty-go-today">${escapeHtml(t('history.goToToday'))}</button>`
                       : ''
                   }
                 </div>
@@ -221,6 +229,7 @@ export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0,
               : selectedLogs
                   .map((item) => {
                     const dMeta = getDrinkMeta(item.drinkId);
+                    const timeText = item.timestamp ? formatTime(item.timestamp) : item.time || '--:--';
                     return `
                       <div class="log-item">
                         <div class="log-item__left">
@@ -229,12 +238,12 @@ export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0,
                           </div>
                           <div class="log-item__body">
                             <div class="log-item__title">${escapeHtml(item.label)}</div>
-                            <div class="muted-sm tabular-num">Ore ${escapeHtml(item.time || formatTime(item.timestamp))} — ${escapeHtml(dMeta.detail)}</div>
+                            <div class="muted-sm tabular-num">${escapeHtml(t('history.atTime', { time: timeText }))} — ${escapeHtml(getDrinkDetail(dMeta.id))}</div>
                           </div>
                         </div>
                         <div class="log-item__right">
                           <span class="log-amount-pill tabular-num">+${formatVolume(item.effectiveMl, unit)}</span>
-                          <button type="button" class="log-delete-btn" data-delete-log="${escapeHtml(item.id)}" aria-label="Elimina ${escapeHtml(item.label)}">
+                          <button type="button" class="log-delete-btn" data-delete-log="${escapeHtml(item.id)}" aria-label="${escapeHtml(t('history.deleteAria', { label: item.label }))}">
                             <span class="material-symbols-outlined" aria-hidden="true">delete</span>
                           </button>
                         </div>
@@ -265,7 +274,7 @@ export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0,
       const removed = store.removeDrinkById(btn.dataset.deleteLog, selectedDay.key);
       if (removed) {
         handlers.onLogDeleted();
-        showToast('Bevuta rimossa dal registro');
+        showToast(t('history.toastRemoved'));
       }
     });
   });

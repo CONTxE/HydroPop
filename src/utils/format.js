@@ -2,6 +2,8 @@
  * Modulo unico per funzioni pure di formattazione, date ed escaping HTML.
  */
 
+import { getLocale, t } from '../i18n.js';
+
 export function escapeHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -19,27 +21,28 @@ export function dateKey(date = new Date()) {
 }
 
 export function formatVolume(ml, unit = 'ml', includeUnit = true) {
+  const locale = getLocale();
   if (unit === 'oz') {
     const oz = Math.round((ml / 29.5735) * 10) / 10;
-    const text = oz.toLocaleString('it-IT', { maximumFractionDigits: 1 });
+    const text = oz.toLocaleString(locale, { maximumFractionDigits: 1 });
     return includeUnit ? `${text} fl oz` : text;
   }
-  const text = Math.round(ml).toLocaleString('it-IT');
+  const text = Math.round(ml).toLocaleString(locale);
   return includeUnit ? `${text} ml` : text;
 }
 
 export function formatRelativeTime(timestamp, nowMs = Date.now()) {
-  if (!timestamp) return 'Nessuno';
+  if (!timestamp) return t('time.none');
   const diffMin = Math.max(0, Math.floor((nowMs - timestamp) / 60000));
-  if (diffMin < 1) return 'Ora';
-  if (diffMin < 60) return `${diffMin} min fa`;
+  if (diffMin < 1) return t('time.now');
+  if (diffMin < 60) return t('time.minAgo', { min: diffMin });
   const h = Math.floor(diffMin / 60);
   const m = diffMin % 60;
-  return m > 0 ? `${h}h ${m}m fa` : `${h}h fa`;
+  return m > 0 ? t('time.hoursMinAgo', { h, m }) : t('time.hoursAgo', { h });
 }
 
 export function formatTodayDate(date = new Date()) {
-  const formatted = date.toLocaleDateString('it-IT', {
+  const formatted = date.toLocaleDateString(getLocale(), {
     weekday: 'long',
     day: 'numeric',
     month: 'long'
@@ -49,8 +52,9 @@ export function formatTodayDate(date = new Date()) {
 
 export function formatTime(timestamp) {
   if (!Number.isFinite(Number(timestamp))) return '--:--';
-  return new Date(timestamp).toLocaleTimeString('it-IT', {
+  return new Date(timestamp).toLocaleTimeString(getLocale(), {
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
+    hour12: false
   });
 }

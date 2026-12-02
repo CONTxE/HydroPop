@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import { renderMascotSVG } from '../mascots.js';
 import { calculateSmartGoal } from '../state.js';
 import { escapeHtml, formatVolume } from '../utils/format.js';
@@ -25,15 +26,16 @@ export function renderOnboardingView(
     if (valEl) valEl.textContent = formatVolume(dailyGoal, 'ml', false);
     if (glassesEl) {
       const glasses = Math.max(1, Math.round(dailyGoal / 250));
-      glassesEl.textContent = `circa ${glasses} ${glasses === 1 ? 'bicchiere' : 'bicchieri'} da 250 ml`;
+      const word = glasses === 1 ? t('onboarding.glassSingular') : t('onboarding.glassPlural');
+      glassesEl.textContent = t('onboarding.glassesApprox', { count: glasses, word });
     }
     if (rangeEl) rangeEl.value = String(dailyGoal);
     if (hintEl) {
       const smart = calculateSmartGoal(weightKg, activity);
       hintEl.textContent =
         dailyGoal === smart
-          ? `Calcolato dal tuo profilo (${smart} ml)`
-          : `Consigliato per te: ${smart} ml`;
+          ? t('onboarding.smartAuto', { smart })
+          : t('onboarding.smartRec', { smart });
     }
   };
 
@@ -48,7 +50,7 @@ export function renderOnboardingView(
         </div>
         <button type="button" class="onboarding-login-chip" id="ob-btn-login">
           <span class="material-symbols-outlined" aria-hidden="true">login</span>
-          <span>Accedi</span>
+          <span>${escapeHtml(t('onboarding.login'))}</span>
         </button>
       </div>
 
@@ -56,28 +58,28 @@ export function renderOnboardingView(
         <div class="onboarding-mascot" aria-hidden="true">
           ${renderMascotSVG(0, 78, 'onboarding')}
         </div>
-        <h1 class="headline-lg">Benvenuto in HydroPop</h1>
+        <h1 class="headline-lg">${escapeHtml(t('onboarding.title'))}</h1>
         <p class="view-subtitle">
-          Imposta il tuo profilo in 10 secondi. Potrai usarlo offline come ospite o sincronizzarlo su più dispositivi.
+          ${escapeHtml(t('onboarding.subtitle'))}
         </p>
       </section>
 
       <form class="card-surface onboarding-card" id="ob-form" novalidate>
         <div class="field-group">
-          <label class="field-label" for="ob-name">Come ti chiami? (opzionale)</label>
+          <label class="field-label" for="ob-name">${escapeHtml(t('onboarding.nameLabel'))}</label>
           <input
             id="ob-name"
             class="field-input"
             type="text"
             maxlength="24"
-            placeholder="Es. Giulia"
+            placeholder="${escapeHtml(t('onboarding.namePlaceholder'))}"
             autocomplete="given-name"
           />
         </div>
 
         <div class="onboarding-split">
           <div class="field-group">
-            <label class="field-label" for="ob-weight">Peso (kg)</label>
+            <label class="field-label" for="ob-weight">${escapeHtml(t('onboarding.weightLabel'))}</label>
             <input
               id="ob-weight"
               class="field-input tabular-num"
@@ -90,12 +92,12 @@ export function renderOnboardingView(
             />
           </div>
           <div class="field-group">
-            <span class="field-label">Attività fisica</span>
-            <div class="segmented" role="radiogroup" aria-label="Livello di attività">
+            <span class="field-label">${escapeHtml(t('onboarding.activityLabel'))}</span>
+            <div class="segmented" role="radiogroup" aria-label="${escapeHtml(t('onboarding.activityAria'))}">
               ${[
-                { id: 'light', label: 'Leggera' },
-                { id: 'moderate', label: 'Moderata' },
-                { id: 'active', label: 'Intensa' }
+                { id: 'light', label: t('onboarding.activityLight') },
+                { id: 'moderate', label: t('onboarding.activityModerate') },
+                { id: 'active', label: t('onboarding.activityActive') }
               ]
                 .map(
                   (opt) => `
@@ -105,7 +107,7 @@ export function renderOnboardingView(
                     role="radio"
                     aria-checked="${activity === opt.id}"
                     data-ob-activity="${opt.id}"
-                  >${opt.label}</button>
+                  >${escapeHtml(opt.label)}</button>
                 `
                 )
                 .join('')}
@@ -114,9 +116,9 @@ export function renderOnboardingView(
         </div>
 
         <div class="goal-stepper-box">
-          <span class="field-label">Obiettivo giornaliero</span>
+          <span class="field-label">${escapeHtml(t('onboarding.dailyGoal'))}</span>
           <div class="stepper-controls">
-            <button type="button" class="stepper-btn" id="ob-goal-dec" aria-label="Diminuisci obiettivo di 100 ml">
+            <button type="button" class="stepper-btn" id="ob-goal-dec" aria-label="${escapeHtml(t('onboarding.decGoalAria'))}">
               <span class="material-symbols-outlined" aria-hidden="true">remove</span>
             </button>
             <div class="stepper-readout">
@@ -126,7 +128,7 @@ export function renderOnboardingView(
               </div>
               <span class="muted-sm tabular-num" id="ob-goal-glasses"></span>
             </div>
-            <button type="button" class="stepper-btn" id="ob-goal-inc" aria-label="Aumenta obiettivo di 100 ml">
+            <button type="button" class="stepper-btn" id="ob-goal-inc" aria-label="${escapeHtml(t('onboarding.incGoalAria'))}">
               <span class="material-symbols-outlined" aria-hidden="true">add</span>
             </button>
           </div>
@@ -138,18 +140,18 @@ export function renderOnboardingView(
             max="${GOAL_MAX}"
             step="50"
             value="${dailyGoal}"
-            aria-label="Regola obiettivo giornaliero"
+            aria-label="${escapeHtml(t('onboarding.rangeAria'))}"
           />
           <span class="field-hint tabular-num" id="ob-smart-hint"></span>
         </div>
 
         <div class="field-group">
-          <span class="field-label">Tema interfaccia</span>
-          <div class="segmented" role="radiogroup" aria-label="Tema interfaccia">
+          <span class="field-label">${escapeHtml(t('onboarding.themeLabel'))}</span>
+          <div class="segmented" role="radiogroup" aria-label="${escapeHtml(t('onboarding.themeLabel'))}">
             ${[
-              { id: 'system', label: 'Sistema' },
-              { id: 'light', label: 'Chiaro' },
-              { id: 'dark', label: 'Scuro' }
+              { id: 'system', label: t('onboarding.themeSystem') },
+              { id: 'light', label: t('onboarding.themeLight') },
+              { id: 'dark', label: t('onboarding.themeDark') }
             ]
               .map(
                 (opt) => `
@@ -168,17 +170,17 @@ export function renderOnboardingView(
 
         <div class="onboarding-actions">
           <button type="submit" class="btn-primary btn-full" id="ob-btn-start">
-            Inizia subito (senza account)
+            ${escapeHtml(t('onboarding.startGuest'))}
           </button>
           <button type="button" class="btn-secondary btn-full" id="ob-btn-signup">
-            Crea account e sincronizza
+            ${escapeHtml(t('onboarding.createAccount'))}
           </button>
         </div>
       </form>
 
       <div class="onboarding-footer">
         <button type="button" class="text-link-btn" id="ob-btn-privacy">
-          Privacy Policy e gestione dati
+          ${escapeHtml(t('onboarding.privacyLink'))}
         </button>
       </div>
     </div>

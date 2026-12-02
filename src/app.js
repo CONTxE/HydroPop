@@ -1,7 +1,9 @@
-import { getDrinkMeta } from './drinks.js';
+import { getDrinkLabel, getDrinkMeta } from './drinks.js';
+import { applyTranslations, initI18n, t } from './i18n.js';
 import {
   createHydrationStore,
-  getUrineCheckMeta
+  getLocalizedLevelMeta,
+  getLocalizedUrineCheck
 } from './state.js';
 import { createBrowserStorageAdapter, needsOnboarding } from './storage.js';
 import { createCloudSyncManager } from './cloudSync.js';
@@ -35,6 +37,8 @@ import { renderHistoryView } from './views/history.js';
 import { renderSettingsView } from './views/settings.js';
 
 const browserStorage = createBrowserStorageAdapter();
+initI18n({ storage: browserStorage });
+applyTranslations(document);
 let isOnboardingPending = needsOnboarding(browserStorage);
 
 const store = createHydrationStore({
@@ -104,22 +108,22 @@ const cloudSync = createCloudSyncManager({
     openPasswordRecoveryModal({
       onUpdatePassword: async (newPassword) => {
         await cloudSync.updatePassword(newPassword);
-        showToast('Password aggiornata correttamente');
+        showToast(t('toast.pwUpdated'));
       }
     });
   }
 });
 
-const TAB_TITLES = {
-  oggi: 'Oggi',
-  storico: 'Storico',
-  impostazioni: 'Impostazioni'
+const TAB_TITLE_KEYS = {
+  oggi: 'nav.today',
+  storico: 'nav.history',
+  impostazioni: 'nav.settings'
 };
 
 function setTab(tab) {
-  if (!TAB_TITLES[tab]) return;
+  if (!TAB_TITLE_KEYS[tab]) return;
   currentTab = tab;
-  if (headerTitleEl) headerTitleEl.textContent = TAB_TITLES[tab];
+  if (headerTitleEl) headerTitleEl.textContent = t(TAB_TITLE_KEYS[tab]);
 
   document.querySelectorAll('.nav-item').forEach((btn) => {
     const active = btn.dataset.tab === tab;
@@ -177,12 +181,13 @@ function syncCurrentView(todayOptions = {}) {
 
 function handleSelectMascot(lvlNum) {
   const { ok, levelMeta } = store.selectMascot(lvlNum);
+  const locMeta = getLocalizedLevelMeta(levelMeta);
   if (!ok) {
-    showToast(`Bloccata: completa ${levelMeta.hint.toLowerCase()}.`);
+    showToast(t('toast.mascotLocked', { hint: locMeta.hint.toLowerCase() }));
     return false;
   }
   render();
-  showToast(`Mascotte "${levelMeta.name}" selezionata`);
+  showToast(t('toast.mascotSelected', { name: locMeta.name }));
   return true;
 }
 
@@ -234,9 +239,9 @@ function handleAddWater(amountMl, presetLabel, overrideDrinkId = null) {
   if (unlockResult.leveledUp) {
     openLevelUnlockModal(unlockResult.newLevel);
   } else if (justReachedGoal) {
-    showToast(`Obiettivo 100% completato (+${addedText})`);
+    showToast(t('toast.goalCompleted', { added: addedText }));
   } else {
-    showToast(`+${addedText} di ${drink.label}`);
+    showToast(t('toast.addedDrink', { added: addedText, drink: getDrinkLabel(drink.id) }));
   }
 }
 
@@ -249,7 +254,7 @@ function handleUndoSip() {
   syncCurrentView();
 
   pulseLiquid(0.65);
-  showToast(`Rimosso ultimo sorso (-${formatVolume(removed.effectiveMl, settings.unit)})`);
+  showToast(t('toast.undoSip', { amount: formatVolume(removed.effectiveMl, settings.unit) }));
 }
 
 function handleOpenCustomAmount() {
@@ -295,7 +300,7 @@ function handleOpenUrineCheck() {
         } else {
           playBloop(Boolean(store.getState().settings.soundEnabled));
           render();
-          showToast(`Check salvato: ${level.name}`);
+          showToast(t('toast.checkSaved', { name: level.name }));
         }
       }
     }
@@ -303,13 +308,13 @@ function handleOpenUrineCheck() {
 }
 
 function handlePromptColorSelect(levelId) {
-  const level = getUrineCheckMeta(levelId);
+  const level = getLocalizedUrineCheck(levelId);
   const hasSupplements = store.getTodayHasSupplements();
   store.saveUrineCheck(level.id, hasSupplements);
   playBloop(Boolean(store.getState().settings.soundEnabled));
   pendingQuickRehydrate = level.actionMl > 0 ? level : null;
   render();
-  showToast(`Check salvato: ${level.name}`);
+  showToast(t('toast.checkSaved', { name: level.name }));
 }
 
 function handlePromptSnooze() {
@@ -322,11 +327,11 @@ function handleAdaptiveAction(action) {
   store.applyAdaptiveGoalAction(action);
   const state = store.getState();
   if (action === 'increase_base') {
-    showToast(`Obiettivo aggiornato a ${formatVolume(state.dailyGoal, state.settings.unit)}`);
+    showToast(t('toast.goalUpdated', { goal: formatVolume(state.dailyGoal, state.settings.unit) }));
   } else if (action === 'increase_today') {
-    showToast(`Obiettivo di oggi: ${formatVolume(store.getEffectiveDailyGoal(), state.settings.unit)}`);
+    showToast(t('toast.todayGoalUpdated', { goal: formatVolume(store.getEffectiveDailyGoal(), state.settings.unit) }));
   } else if (action === 'decrease_base') {
-    showToast(`Obiettivo ridotto a ${formatVolume(state.dailyGoal, state.settings.unit)}`);
+    showToast(t('toast.goalReduced', { goal: formatVolume(state.dailyGoal, state.settings.unit) }));
   }
   render();
 }
@@ -337,7 +342,7 @@ function handleToggleIntensity() {
   navigator.vibrate?.(12);
   syncCurrentView();
   pulseLiquid(0.75);
-  showToast(active ? 'Giornata intensa attiva (+500 ml oggi)' : 'Bonus giornata intensa rimosso');
+  showToast(active ? t('toast.intenseOn') : t('toast.intenseOff'));
 }
 
 function checkSmartReminder() {
@@ -346,16 +351,16 @@ function checkSmartReminder() {
   if (!due || !pace) return;
 
   const behindText = formatVolume(pace.behindMl, store.getState().settings.unit);
-  const body = `Sei indietro di ${behindText} sul ritmo di oggi. Bevi un bicchiere d'acqua!`;
+  const body = t('toast.reminderBody', { behind: behindText });
   if ('Notification' in window && Notification.permission === 'granted') {
     try {
-      new Notification('HydroPop · Promemoria idratazione', { body, icon: './icons/icon-192.png' });
+      new Notification(t('toast.reminderTitle'), { body, icon: './icons/icon-192.png' });
       return;
     } catch {
       // Fallback to in-app toast
     }
   }
-  showToast(`Indietro di ${behindText} sul ritmo di oggi`);
+  showToast(t('toast.reminderShort', { behind: behindText }));
 }
 
 function openAuthFlow({ initialMode = 'login', onboardingPayload = null } = {}) {
@@ -375,7 +380,7 @@ function openAuthFlow({ initialMode = 'login', onboardingPayload = null } = {}) 
         } else {
           render();
         }
-        showToast('Accesso effettuato e dati sincronizzati');
+        showToast(t('toast.signedIn'));
       },
       onSignUp: async ({ email, password, name }) => {
         await cloudSync.signUp({
@@ -394,7 +399,7 @@ function openAuthFlow({ initialMode = 'login', onboardingPayload = null } = {}) 
         } else {
           render();
         }
-        showToast('Account creato! Cloud sync attivo');
+        showToast(t('toast.signedUp'));
       },
       onSendReset: (email) => cloudSync.sendPasswordReset(email),
       onOpenPrivacy: (onBack) => openPrivacyPolicyModal({ onBack })
@@ -428,7 +433,7 @@ function showOnboardingScreen() {
       store.completeOnboarding(payload);
       applyTheme(store.getState().settings?.theme || 'system');
       enterAppFromOnboarding();
-      showToast('Tutto pronto! Modalità ospite attiva');
+      showToast(t('toast.onboardingGuest'));
     },
     onOpenLogin: () => openAuthFlow({ initialMode: 'login' }),
     onOpenSignup: (payload) => {
@@ -463,13 +468,17 @@ function render() {
       onRefresh: () => render(),
       onSelectMascot: handleSelectMascot,
       onThemeChange: (theme) => applyTheme(theme),
+      onLanguageChange: () => {
+        if (headerTitleEl) headerTitleEl.textContent = t(TAB_TITLE_KEYS[currentTab]);
+        render();
+      },
       onOpenAuth: (mode = 'login') => openAuthFlow({ initialMode: mode }),
       onManualSync: async () => {
         const res = await cloudSync.syncNow({ reason: 'manual' });
         if (res.ok) {
-          showToast('Dati sincronizzati con il cloud');
+          showToast(t('toast.cloudSynced'));
         } else if (res.reason === 'offline') {
-          showToast('Sei offline: le modifiche verranno sincronizzate al ritorno della rete');
+          showToast(t('toast.offlineQueued'));
         } else if (res.error) {
           showToast(res.error, 'error');
         }
@@ -491,7 +500,7 @@ function render() {
               pendingQuickRehydrate = null;
               applyTheme(store.getState().settings.theme);
               showOnboardingScreen();
-              showToast('Disconnesso. Dati locali rimossi.');
+              showToast(t('toast.loggedOut'));
             }
           }
         );
@@ -509,7 +518,7 @@ function render() {
               pendingQuickRehydrate = null;
               applyTheme(store.getState().settings.theme);
               showOnboardingScreen();
-              showToast('Account e dati cloud eliminati definitivamente.');
+              showToast(t('toast.accountDeleted'));
             }
           }
         );
@@ -522,7 +531,7 @@ function render() {
             onSaveProfile: ({ name }) => {
               store.updateProfile({ name });
               render();
-              showToast(`Profilo aggiornato: ${name}`);
+              showToast(t('toast.profileUpdated', { name }));
             }
           }
         ),
@@ -537,7 +546,7 @@ function render() {
                 activity: nextActivity
               });
               render();
-              showToast(`Nuovo obiettivo: ${formatVolume(dailyGoal, store.getState().settings.unit)}`);
+              showToast(t('toast.newGoal', { goal: formatVolume(dailyGoal, store.getState().settings.unit) }));
             }
           }
         );
@@ -550,7 +559,7 @@ function render() {
             historyWeekOffset = 0;
             applyTheme(store.getState().settings.theme);
             render();
-            showToast('Dati azzerati. Pronto per ripartire.');
+            showToast(t('toast.dataReset'));
           }
         }),
       onStateReplaced: () => {
@@ -651,7 +660,7 @@ if (!isOnboardingPending) {
     if (rawQuick !== null) {
       const qty = Math.round(Number(rawQuick));
       if (Number.isFinite(qty) && qty >= 50 && qty <= 2000) {
-        handleAddWater(qty, 'Accesso rapido', 'water');
+        handleAddWater(qty, t('today.quickAccess'), 'water');
       }
       window.history.replaceState({}, '', window.location.pathname + window.location.hash);
     }

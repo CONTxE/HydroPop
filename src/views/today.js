@@ -1,12 +1,16 @@
 import {
   DRINK_TYPES,
-  formatQuickSipLabel,
+  formatLocalizedQuickSipLabel,
+  getDrinkLabel,
   getDrinkMeta,
+  getPresetLabel,
   getQuickPresets
 } from '../drinks.js';
+import { t } from '../i18n.js';
 import {
   URINE_CHECK_LEVELS,
-  getLevelMeta
+  getLocalizedLevelMeta,
+  getLocalizedUrineCheck
 } from '../state.js';
 import { computeFillY, getFaceBand, getFaceMarkup, getFaceScale, getFaceYOffset, renderMascotSVG } from '../mascots.js';
 import { attachMascotInteractions } from '../physics.js';
@@ -15,19 +19,20 @@ import { escapeHtml, formatRelativeTime, formatTime, formatTodayDate, formatVolu
 
 function renderQuickGridHtml(drinkId, unit) {
   return getQuickPresets(drinkId)
-    .map(
-      (p) => `
-      <button type="button" class="quick-btn ${p.cls}" data-add-ml="${p.ml}" data-add-label="${escapeHtml(p.name)}">
+    .map((p) => {
+      const pName = getPresetLabel(p);
+      return `
+      <button type="button" class="quick-btn ${p.cls}" data-add-ml="${p.ml}" data-add-label="${escapeHtml(pName)}">
         <span class="quick-btn__surface">
           <span class="quick-btn__icon" aria-hidden="true">
             ${renderContainerSvg(p.kind, drinkId, 'drink-svg')}
           </span>
           <span class="quick-btn__amount tabular-num">+${formatVolume(p.ml, unit, false)}</span>
-          <span class="quick-btn__name">${escapeHtml(p.name)}</span>
+          <span class="quick-btn__name">${escapeHtml(pName)}</span>
         </span>
       </button>
-    `
-    )
+    `;
+    })
     .join('');
 }
 
@@ -49,21 +54,27 @@ function computeTodayMetrics(store) {
   const pace = store.getHydrationPace();
   const intensityActive = store.hasTodayIntensityBonus();
   const prog = store.getProgressionStats();
-  const activeLvl = getLevelMeta(state.selectedMascot);
+  const activeLvl = getLocalizedLevelMeta(state.selectedMascot);
+  const nextLvl = prog.nextLevel ? getLocalizedLevelMeta(prog.nextLevel) : null;
 
-  const levelProgressText = prog.nextLevel
-    ? `Livello ${prog.unlockedLevel} — ${prog.completedDays}/${prog.nextLevel.daysRequired} giorni per ${prog.nextLevel.shortName}`
-    : `Livello ${prog.unlockedLevel} — Tutti i livelli sbloccati`;
+  const levelProgressText = nextLvl
+    ? t('today.xpProgress', {
+        level: prog.unlockedLevel,
+        done: prog.completedDays,
+        req: nextLvl.daysRequired,
+        next: nextLvl.shortName
+      })
+    : t('today.xpAllUnlocked', { level: prog.unlockedLevel });
 
   let messageHtml;
   if (totalMl === 0) {
-    messageHtml = `Inizia la giornata: <strong>${formatVolume(goalMl, unit)}</strong> è il tuo traguardo.`;
+    messageHtml = t('today.msgZero', { goal: escapeHtml(formatVolume(goalMl, unit)) });
   } else if (surplusMl > 0) {
-    messageHtml = `Obiettivo superato di <strong>+${formatVolume(surplusMl, unit)}</strong>.`;
+    messageHtml = t('today.msgSurplus', { surplus: escapeHtml(formatVolume(surplusMl, unit)) });
   } else if (remainingMl === 0) {
-    messageHtml = `Traguardo giornaliero <strong>completato</strong>.`;
+    messageHtml = t('today.msgReached');
   } else {
-    messageHtml = `Mancano <strong>${formatVolume(remainingMl, unit)}</strong> al traguardo.`;
+    messageHtml = t('today.msgRemaining', { remaining: escapeHtml(formatVolume(remainingMl, unit)) });
   }
 
   return {
@@ -93,25 +104,30 @@ export function renderTodayView(mainEl, store, handlers) {
   const state = store.getState();
   const m = computeTodayMetrics(store);
   const reached = m.percent >= 100;
+  const displayName = state.profile.name === 'Ospite' ? t('common.guestName') : state.profile.name;
+  const todayCheckMeta = m.todayCheck ? getLocalizedUrineCheck(m.todayCheck.level) : null;
+  const followupMeta = handlers.pendingQuickRehydrate
+    ? getLocalizedUrineCheck(handlers.pendingQuickRehydrate)
+    : null;
 
   mainEl.innerHTML = `
     <div class="view-stack view-fade" data-view="oggi">
       <div class="greeting-row">
         <div class="greeting-copy">
           <p class="date-caption">${escapeHtml(formatTodayDate())}</p>
-          <h2 class="headline-md">Ciao, ${escapeHtml(state.profile.name)}</h2>
+          <h2 class="headline-md">${escapeHtml(t('today.greeting', { name: displayName }))}</h2>
         </div>
-        <button type="button" class="goal-pill" id="btn-go-goal" aria-label="Modifica obiettivo giornaliero ${escapeHtml(formatVolume(m.goalMl, m.unit))}">
+        <button type="button" class="goal-pill" id="btn-go-goal" aria-label="${escapeHtml(t('today.goalPillAria', { goal: formatVolume(m.goalMl, m.unit) }))}">
           <span class="material-symbols-outlined icon-filled" aria-hidden="true">flag</span>
           <span class="tabular-num">${formatVolume(m.goalMl, m.unit)}</span>
         </button>
       </div>
 
-      <section class="hero-card ${reached ? 'is-reached' : ''}" id="today-hero-card" aria-label="Progresso idratazione di oggi">
+      <section class="hero-card ${reached ? 'is-reached' : ''}" id="today-hero-card" aria-label="${escapeHtml(t('today.heroAria'))}">
         <div class="hero-top-row">
           <button type="button" class="hero-level-pill" id="btn-open-evolution">
             <span class="material-symbols-outlined icon-filled" aria-hidden="true">auto_awesome</span>
-            <span>Lv. ${m.activeLvl.level} ${escapeHtml(m.activeLvl.shortName)}</span>
+            <span>${escapeHtml(t('common.levelShort'))} ${m.activeLvl.level} ${escapeHtml(m.activeLvl.shortName)}</span>
             <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
           </button>
           <div class="progress-badge ${reached ? 'is-reached' : ''}" id="today-progress-badge">
@@ -120,7 +136,7 @@ export function renderTodayView(mainEl, store, handlers) {
           </div>
         </div>
 
-        <div class="mascot-stage" id="mascot-stage" data-face-band="${getFaceBand(m.percent)}" role="button" tabindex="0" aria-label="Mascotte ${escapeHtml(m.activeLvl.name)} al ${m.percent}% dell'obiettivo. Tocca per muovere l'acqua.">
+        <div class="mascot-stage" id="mascot-stage" data-face-band="${getFaceBand(m.percent)}" role="button" tabindex="0" aria-label="${escapeHtml(t('today.mascotAria', { name: m.activeLvl.name, percent: m.percent }))}">
           <div class="hero-celebration-ring" id="hero-celebration-ring" aria-hidden="true"></div>
           <div class="mascot-delta-host" id="mascot-delta-host" aria-hidden="true"></div>
           <div class="mascot-shadow" aria-hidden="true"></div>
@@ -139,11 +155,11 @@ export function renderTodayView(mainEl, store, handlers) {
             ${m.pace.inWindow && !reached ? '' : 'hidden'}
           >
             <span class="pace-pill__dot" aria-hidden="true"></span>
-            <span id="today-pace-text">${
+            <span id="today-pace-text">${escapeHtml(
               m.pace.status === 'behind'
-                ? `Indietro di ${formatVolume(m.pace.behindMl, m.unit)} sul ritmo di oggi`
-                : 'In linea col ritmo'
-            }</span>
+                ? t('today.paceBehind', { behind: formatVolume(m.pace.behindMl, m.unit) })
+                : t('today.paceOk')
+            )}</span>
           </div>
         </div>
 
@@ -158,14 +174,14 @@ export function renderTodayView(mainEl, store, handlers) {
         </button>
       </section>
 
-      <section class="kpi-grid" aria-label="Statistiche rapide">
+      <section class="kpi-grid" aria-label="${escapeHtml(t('today.kpiAria'))}">
         <div class="kpi-card">
           <div class="kpi-icon kpi-icon--fire" aria-hidden="true">
             <span class="material-symbols-outlined icon-filled">local_fire_department</span>
           </div>
           <div class="kpi-body">
-            <div class="kpi-value tabular-num" id="today-streak-val">${m.streak} ${m.streak === 1 ? 'giorno' : 'giorni'}</div>
-            <div class="kpi-label">Serie attuale</div>
+            <div class="kpi-value tabular-num" id="today-streak-val">${m.streak} ${escapeHtml(m.streak === 1 ? t('common.day') : t('common.days'))}</div>
+            <div class="kpi-label">${escapeHtml(t('today.streakLabel'))}</div>
           </div>
         </div>
         <div class="kpi-card">
@@ -174,22 +190,23 @@ export function renderTodayView(mainEl, store, handlers) {
           </div>
           <div class="kpi-body">
             <div class="kpi-value" id="today-last-sip">${escapeHtml(formatRelativeTime(m.lastLog?.timestamp, store.now()))}</div>
-            <div class="kpi-label">Ultimo sorso</div>
+            <div class="kpi-label">${escapeHtml(t('today.lastSipLabel'))}</div>
           </div>
         </div>
       </section>
 
       ${
-        m.showPrompt && !handlers.pendingQuickRehydrate
+        m.showPrompt && !followupMeta
           ? `
-            <div class="urine-prompt-banner" id="urine-prompt-banner" role="region" aria-label="Promemoria check idratazione">
+            <div class="urine-prompt-banner" id="urine-prompt-banner" role="region" aria-label="${escapeHtml(t('today.urinePromptAria'))}">
               <div class="urine-prompt-banner__head">
-                <p class="urine-prompt-banner__text">Hai fatto pipì recentemente? Com'era il colore?</p>
-                <button type="button" class="urine-prompt-no-btn" id="btn-urine-prompt-no">No</button>
+                <p class="urine-prompt-banner__text">${escapeHtml(t('today.urinePromptText'))}</p>
+                <button type="button" class="urine-prompt-no-btn" id="btn-urine-prompt-no">${escapeHtml(t('today.urinePromptNo'))}</button>
               </div>
-              <div class="urine-prompt-dots" role="group" aria-label="Seleziona il colore">
-                ${URINE_CHECK_LEVELS.map(
-                  (lvl) => `
+              <div class="urine-prompt-dots" role="group" aria-label="${escapeHtml(t('today.urinePromptColorsAria'))}">
+                ${URINE_CHECK_LEVELS.map((rawLvl) => {
+                  const lvl = getLocalizedUrineCheck(rawLvl);
+                  return `
                   <button
                     type="button"
                     class="urine-prompt-dot-btn"
@@ -199,8 +216,8 @@ export function renderTodayView(mainEl, store, handlers) {
                   >
                     <span class="urine-prompt-dot" style="background:${lvl.color}"></span>
                   </button>
-                `
-                ).join('')}
+                `;
+                }).join('')}
               </div>
             </div>
           `
@@ -208,18 +225,18 @@ export function renderTodayView(mainEl, store, handlers) {
       }
 
       ${
-        handlers.pendingQuickRehydrate
+        followupMeta
           ? `
             <div class="urine-followup-banner" id="urine-followup-banner">
               <div class="urine-followup-banner__copy">
-                <span class="liquid-check-pill__dot" style="background:${handlers.pendingQuickRehydrate.color}" aria-hidden="true"></span>
-                <span><strong>${escapeHtml(handlers.pendingQuickRehydrate.status)}</strong> · Bevi ora per reintegrare</span>
+                <span class="liquid-check-pill__dot" style="background:${followupMeta.color}" aria-hidden="true"></span>
+                <span>${t('today.urineFollowupText', { status: escapeHtml(followupMeta.status) })}</span>
               </div>
               <div class="urine-followup-banner__actions">
                 <button type="button" class="btn-primary btn-sm" id="btn-urine-quick-add">
-                  +${handlers.pendingQuickRehydrate.actionMl} ml
+                  +${followupMeta.actionMl} ml
                 </button>
-                <button type="button" class="icon-circle-btn" id="btn-urine-followup-close" aria-label="Chiudi suggerimento">
+                <button type="button" class="icon-circle-btn" id="btn-urine-followup-close" aria-label="${escapeHtml(t('today.closeHintAria'))}">
                   <span class="material-symbols-outlined" aria-hidden="true">close</span>
                 </button>
               </div>
@@ -231,7 +248,7 @@ export function renderTodayView(mainEl, store, handlers) {
       ${
         m.suggestion
           ? `
-            <div class="adaptive-goal-card" id="adaptive-goal-card" role="region" aria-label="Suggerimento obiettivo idratazione">
+            <div class="adaptive-goal-card" id="adaptive-goal-card" role="region" aria-label="${escapeHtml(t('today.adaptiveAria'))}">
               <div class="adaptive-goal-card__head">
                 <span class="adaptive-goal-card__icon" aria-hidden="true">
                   <span class="material-symbols-outlined icon-filled">auto_awesome</span>
@@ -239,8 +256,8 @@ export function renderTodayView(mainEl, store, handlers) {
                 <p class="adaptive-goal-card__msg">
                   ${
                     m.suggestion.type === 'increase'
-                      ? `Hai bevuto <strong>${formatVolume(m.suggestion.totalMl, m.unit)}</strong> ma risulti ancora disidratato. Il tuo fabbisogno oggi è più alto del previsto.`
-                      : `Da 3 giorni raggiungi il 100% con urine molto chiare. Vuoi ridurre l'obiettivo base di 250 ml?`
+                      ? t('today.adaptiveIncreaseMsg', { total: escapeHtml(formatVolume(m.suggestion.totalMl, m.unit)) })
+                      : t('today.adaptiveDecreaseMsg')
                   }
                 </p>
               </div>
@@ -249,21 +266,21 @@ export function renderTodayView(mainEl, store, handlers) {
                   m.suggestion.type === 'increase'
                     ? `
                       <button type="button" class="btn-primary adaptive-btn" data-adaptive-action="increase_base">
-                        Aumenta obiettivo a ${formatVolume(m.suggestion.suggestedBaseGoal, m.unit)}
+                        ${escapeHtml(t('today.adaptiveIncreaseBase', { goal: formatVolume(m.suggestion.suggestedBaseGoal, m.unit) }))}
                       </button>
                       <button type="button" class="btn-secondary adaptive-btn" data-adaptive-action="increase_today">
-                        Aggiungi +300 ml solo oggi
+                        ${escapeHtml(t('today.adaptiveIncreaseToday'))}
                       </button>
                       <button type="button" class="adaptive-dismiss-btn" data-adaptive-action="dismiss">
-                        Ignora
+                        ${escapeHtml(t('common.ignore'))}
                       </button>
                     `
                     : `
                       <button type="button" class="btn-primary adaptive-btn" data-adaptive-action="decrease_base">
-                        Riduci obiettivo a ${formatVolume(m.suggestion.suggestedBaseGoal, m.unit)}
+                        ${escapeHtml(t('today.adaptiveDecreaseBase', { goal: formatVolume(m.suggestion.suggestedBaseGoal, m.unit) }))}
                       </button>
                       <button type="button" class="adaptive-dismiss-btn" data-adaptive-action="dismiss">
-                        Ignora
+                        ${escapeHtml(t('common.ignore'))}
                       </button>
                     `
                 }
@@ -273,16 +290,16 @@ export function renderTodayView(mainEl, store, handlers) {
           : ''
       }
 
-      <section class="action-section" aria-label="Registra una bevanda">
+      <section class="action-section" aria-label="${escapeHtml(t('today.logSectionAria'))}">
         <div class="section-row">
-          <h3 class="section-heading">Registra bevanda</h3>
+          <h3 class="section-heading">${escapeHtml(t('today.logSectionTitle'))}</h3>
           <span class="sips-count tabular-num" id="today-sips-count">
             <span class="material-symbols-outlined" aria-hidden="true">history</span>
-            <span>${m.todayLogs.length} ${m.todayLogs.length === 1 ? 'sorso' : 'sorsi'} oggi</span>
+            <span>${escapeHtml(t('today.sipsToday', { count: m.todayLogs.length, unit: m.todayLogs.length === 1 ? t('today.sipSingular') : t('today.sipPlural') }))}</span>
           </span>
         </div>
 
-        <div class="drink-chips" role="radiogroup" aria-label="Tipo di bevanda">
+        <div class="drink-chips" role="radiogroup" aria-label="${escapeHtml(t('today.drinkTypeAria'))}">
           ${DRINK_TYPES.map((d) => {
             const active = d.id === m.selectedDrink.id;
             return `
@@ -294,7 +311,7 @@ export function renderTodayView(mainEl, store, handlers) {
                 data-drink-id="${d.id}"
               >
                 <span class="material-symbols-outlined icon-filled" aria-hidden="true">${d.icon}</span>
-                <span>${escapeHtml(d.label)} ${Math.round(d.factor * 100)}%</span>
+                <span>${escapeHtml(getDrinkLabel(d.id))} ${Math.round(d.factor * 100)}%</span>
               </button>
             `;
           }).join('')}
@@ -307,11 +324,15 @@ export function renderTodayView(mainEl, store, handlers) {
         <div class="secondary-actions">
           <button type="button" class="pill-action" id="btn-custom-amount">
             <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>
-            <span>Quantità personalizzata</span>
+            <span>${escapeHtml(t('today.customAmount'))}</span>
           </button>
           <button type="button" class="pill-action" id="btn-undo-sip" ${!m.lastLog ? 'disabled' : ''}>
             <span class="material-symbols-outlined" aria-hidden="true">undo</span>
-            <span id="today-undo-label">${m.lastLog ? `Annulla (${formatVolume(m.lastLog.effectiveMl, m.unit)})` : 'Annulla ultimo sorso'}</span>
+            <span id="today-undo-label">${escapeHtml(
+              m.lastLog
+                ? t('today.undoWithAmount', { amount: formatVolume(m.lastLog.effectiveMl, m.unit) })
+                : t('today.undoLast')
+            )}</span>
           </button>
         </div>
 
@@ -320,10 +341,10 @@ export function renderTodayView(mainEl, store, handlers) {
             <span class="liquid-check-pill__icon" aria-hidden="true">
               <span class="material-symbols-outlined icon-filled">opacity</span>
             </span>
-            <span class="liquid-check-pill__label">Check colore</span>
+            <span class="liquid-check-pill__label">${escapeHtml(t('today.checkColor'))}</span>
             ${
-              m.todayCheck
-                ? `<span class="liquid-check-pill__status"><span class="liquid-check-pill__dot" style="background:${m.todayCheck.color}" aria-hidden="true"></span>${escapeHtml(m.todayCheck.status)} · ${escapeHtml(formatTime(m.todayCheck.timestamp))}</span>`
+              todayCheckMeta
+                ? `<span class="liquid-check-pill__status"><span class="liquid-check-pill__dot" style="background:${todayCheckMeta.color}" aria-hidden="true"></span>${escapeHtml(todayCheckMeta.status)} · ${escapeHtml(formatTime(m.todayCheck.timestamp))}</span>`
                 : ''
             }
           </button>
@@ -337,7 +358,7 @@ export function renderTodayView(mainEl, store, handlers) {
             <span class="liquid-intensity-pill__icon" aria-hidden="true">
               <span class="material-symbols-outlined icon-filled">local_fire_department</span>
             </span>
-            <span class="liquid-intensity-pill__label">Giornata intensa</span>
+            <span class="liquid-intensity-pill__label">${escapeHtml(t('today.intenseDay'))}</span>
             <span class="liquid-intensity-pill__badge tabular-num">+500 ml</span>
           </button>
         </div>
@@ -382,7 +403,7 @@ export function renderTodayView(mainEl, store, handlers) {
     mainEl.querySelectorAll('[data-add-ml]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const ml = Number(btn.dataset.addMl);
-        const label = formatQuickSipLabel(store.getState().settings.selectedDrink, btn.dataset.addLabel);
+        const label = formatLocalizedQuickSipLabel(store.getState().settings.selectedDrink, btn.dataset.addLabel);
 
         btn.classList.remove('is-tapped');
         void btn.offsetWidth;
@@ -474,8 +495,8 @@ function updateTodayViewInPlace(mainEl, store, { addedEffectiveMl = 0, justReach
     if (showPace) {
       paceText.textContent =
         m.pace.status === 'behind'
-          ? `Indietro di ${formatVolume(m.pace.behindMl, m.unit)} sul ritmo di oggi`
-          : 'In linea col ritmo';
+          ? t('today.paceBehind', { behind: formatVolume(m.pace.behindMl, m.unit) })
+          : t('today.paceOk');
     }
   }
 
@@ -494,27 +515,33 @@ function updateTodayViewInPlace(mainEl, store, { addedEffectiveMl = 0, justReach
   if (xpPct) xpPct.textContent = `${m.prog.progressToNextPct}%`;
   if (xpFill) xpFill.style.width = `${m.prog.progressToNextPct}%`;
 
-  if (streakEl) streakEl.textContent = `${m.streak} ${m.streak === 1 ? 'giorno' : 'giorni'}`;
+  if (streakEl) streakEl.textContent = `${m.streak} ${m.streak === 1 ? t('common.day') : t('common.days')}`;
   if (lastSipEl) lastSipEl.textContent = formatRelativeTime(m.lastLog?.timestamp, store.now());
-  if (sipsCountEl) sipsCountEl.textContent = `${m.todayLogs.length} ${m.todayLogs.length === 1 ? 'sorso' : 'sorsi'} oggi`;
+  if (sipsCountEl) {
+    sipsCountEl.textContent = t('today.sipsToday', {
+      count: m.todayLogs.length,
+      unit: m.todayLogs.length === 1 ? t('today.sipSingular') : t('today.sipPlural')
+    });
+  }
 
   if (undoBtn && undoLabel) {
     undoBtn.disabled = !m.lastLog;
     undoLabel.textContent = m.lastLog
-      ? `Annulla (${formatVolume(m.lastLog.effectiveMl, m.unit)})`
-      : 'Annulla ultimo sorso';
+      ? t('today.undoWithAmount', { amount: formatVolume(m.lastLog.effectiveMl, m.unit) })
+      : t('today.undoLast');
   }
 
   const checkBtn = view.querySelector('#btn-urine-check');
   if (checkBtn) {
     let statusSlot = checkBtn.querySelector('.liquid-check-pill__status');
     if (m.todayCheck) {
+      const checkMeta = getLocalizedUrineCheck(m.todayCheck.level);
       if (!statusSlot) {
         statusSlot = document.createElement('span');
         statusSlot.className = 'liquid-check-pill__status';
         checkBtn.appendChild(statusSlot);
       }
-      statusSlot.innerHTML = `<span class="liquid-check-pill__dot" style="background:${m.todayCheck.color}" aria-hidden="true"></span>${escapeHtml(m.todayCheck.status)} · ${escapeHtml(formatTime(m.todayCheck.timestamp))}`;
+      statusSlot.innerHTML = `<span class="liquid-check-pill__dot" style="background:${checkMeta.color}" aria-hidden="true"></span>${escapeHtml(checkMeta.status)} · ${escapeHtml(formatTime(m.todayCheck.timestamp))}`;
     } else if (statusSlot) {
       statusSlot.remove();
     }
@@ -538,7 +565,7 @@ function updateTodayViewInPlace(mainEl, store, { addedEffectiveMl = 0, justReach
   if (stageEl) {
     stageEl.setAttribute(
       'aria-label',
-      `Mascotte ${m.activeLvl.name} al ${m.percent}% dell'obiettivo. Tocca per muovere l'acqua.`
+      t('today.mascotAria', { name: m.activeLvl.name, percent: m.percent })
     );
   }
 
