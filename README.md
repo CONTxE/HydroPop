@@ -8,6 +8,11 @@ A minimalist, tactile daily hydration tracker built as a Progressive Web App (PW
 
 ## ✨ Features
 
+| Today | Drink Log | History | Settings |
+| :---: | :---: | :---: | :---: |
+| ![Today](./Screenshot_20261202_232613_Chrome.jpg) | ![Drink Log](./Screenshot_20261202_232624_Chrome.jpg) | ![History](./Screenshot_20261202_232646_Chrome.jpg) | ![Settings](./Screenshot_20261202_232842_Chrome.jpg) |
+
+
 * **One-Tap Intake Logging:** Log water intake quickly using customizable cup and bottle presets.
 * **Daily Goal & Streak Tracking:** Set personalized daily hydration targets and track your consistency over time.
 * **Evolving Companion Mascot:** Stay motivated with an interactive mascot that reacts to your daily progress.
