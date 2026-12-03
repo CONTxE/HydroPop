@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hydropop-v28';
+const CACHE_NAME = 'hydropop-v29';
 const FONT_CACHE_NAME = 'hydropop-fonts-v1';
 const APP_SHELL_ASSETS = [
   './',
@@ -13,6 +13,7 @@ const APP_SHELL_ASSETS = [
   './src/syncMerge.js',
   './src/supabaseClient.js',
   './src/cloudSync.js',
+  './src/push.js',
   './src/audio.js',
   './src/mascots.js',
   './src/physics.js',
@@ -133,5 +134,53 @@ self.addEventListener('fetch', (event) => {
         return cached || networkFetch;
       })
     )
+  );
+});
+
+// ---------- Web Push ----------
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { body: event.data ? event.data.text() : '' };
+  }
+  const title = payload.title || 'HydroPop';
+  const options = {
+    body: payload.body || '',
+    icon: './icons/icon-192.png',
+    badge: './icons/icon-192.png',
+    tag: payload.tag || 'hydration-reminder',
+    renotify: true,
+    data: { url: payload.url || './' }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || './', self.registration.scope).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if (client.url.startsWith(self.registration.scope) && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(target);
+    })
+  );
+});
+
+// Il browser può ruotare l'iscrizione: la rinnoviamo con la stessa chiave.
+// La riga su Supabase viene aggiornata alla prossima apertura dell'app (refreshPushSubscription).
+self.addEventListener('pushsubscriptionchange', (event) => {
+  const options = event.oldSubscription?.options;
+  if (!options?.applicationServerKey) return;
+  event.waitUntil(
+    self.registration.pushManager
+      .subscribe({ userVisibleOnly: true, applicationServerKey: options.applicationServerKey })
+      .catch(() => {})
   );
 });

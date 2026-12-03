@@ -7,6 +7,7 @@ import {
 } from './state.js';
 import { createBrowserStorageAdapter, needsOnboarding } from './storage.js';
 import { createCloudSyncManager } from './cloudSync.js';
+import { disablePush, isPushFlagActive, refreshPushSubscription } from './push.js';
 import { formatVolume } from './utils/format.js';
 import { playBloop, playGoalCelebration, playLevelUp, playUndoTick } from './audio.js';
 import { initLiquidPhysics, pulseLiquid, requestMotionPermissionIfNeeded, setPhysicsActive } from './physics.js';
@@ -351,15 +352,8 @@ function checkSmartReminder() {
   if (!due || !pace) return;
 
   const behindText = formatVolume(pace.behindMl, store.getState().settings.unit);
-  const body = t('toast.reminderBody', { behind: behindText });
-  if ('Notification' in window && Notification.permission === 'granted') {
-    try {
-      new Notification(t('toast.reminderTitle'), { body, icon: './icons/icon-192.png' });
-      return;
-    } catch {
-      // Fallback to in-app toast
-    }
-  }
+  // Con le push attive i promemoria arrivano dal server: niente doppioni.
+  if (isPushFlagActive() && cloudSync.getSnapshot().hasSessionHint) return;
   showToast(t('toast.reminderShort', { behind: behindText }));
 }
 
@@ -493,6 +487,7 @@ function render() {
           },
           {
             onConfirmLogout: async () => {
+              await disablePush();
               await cloudSync.logout();
               currentTab = 'oggi';
               selectedHistoryDayKey = store.todayKey();
@@ -512,6 +507,7 @@ function render() {
           {
             onConfirmDelete: async () => {
               await cloudSync.deleteAccount();
+              await disablePush();
               currentTab = 'oggi';
               selectedHistoryDayKey = store.todayKey();
               historyWeekOffset = 0;
@@ -650,6 +646,8 @@ cloudSync.init().then((snap) => {
   if (snap?.isAuthenticated && isOnboardingPending) {
     enterAppFromOnboarding();
   }
+  // Aggiorna fuso orario/lingua/endpoint del dispositivo sul server.
+  if (snap?.isAuthenticated) refreshPushSubscription();
 });
 
 // Handle PWA shortcut query (?quickAdd=250 or ?quickAdd=500)

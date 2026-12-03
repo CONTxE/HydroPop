@@ -3697,3 +3697,23 @@ body.is-onboarding .bottom-nav-wrap {
   background: rgba(127, 29, 29, 0.24);
 }
 
+
+/* Web Push status card (Impostazioni → Promemoria) */
+.push-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0 4px;
+  border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+.push-card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.push-card .account-actions-row:has(> button:not([hidden])) {
+  display: flex;
+}
+.push-card .account-actions-row:not(:has(> button:not([hidden]))) {
+  display: none;
+}

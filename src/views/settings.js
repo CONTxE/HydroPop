@@ -5,6 +5,7 @@ import { playBloop } from '../audio.js';
 import { escapeHtml, formatRelativeTime, formatTime, formatVolume } from '../utils/format.js';
 import { showToast } from '../ui/toast.js';
 import { bindEvolutionCards, renderEvolutionCardsHtml } from '../ui/modals.js';
+import { enablePush, getPushStatus, sendTestPush } from '../push.js';
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB guard against malformed oversized files
 const GOAL_MIN = 1000;
@@ -230,6 +231,21 @@ export function renderSettingsView(mainEl, store, handlers) {
               <input type="checkbox" id="toggle-reminders" ${settings.smartReminders ? 'checked' : ''} />
               <span class="switch-track"></span>
             </label>
+          </div>
+
+          <div class="push-card" id="push-card" aria-live="polite">
+            <div class="push-card__text">
+              <div class="toggle-row__title">${escapeHtml(t('settings.pushTitle'))}</div>
+              <div class="muted-sm" id="push-status-text">…</div>
+            </div>
+            <div class="account-actions-row">
+              <button type="button" class="btn-secondary" id="btn-push-enable" hidden>
+                ${escapeHtml(t('settings.pushEnableBtn'))}
+              </button>
+              <button type="button" class="btn-secondary" id="btn-push-test" hidden>
+                ${escapeHtml(t('settings.pushTestBtn'))}
+              </button>
+            </div>
           </div>
 
           <div class="time-grid">
@@ -487,15 +503,74 @@ export function renderSettingsView(mainEl, store, handlers) {
   mainEl.querySelector('#btn-edit-profile')?.addEventListener('click', handlers.onOpenProfile);
   mainEl.querySelector('#btn-smart-calc')?.addEventListener('click', handlers.onOpenLifestyle);
 
+  const isLoggedIn = () => Boolean(handlers.getSyncSnapshot?.()?.hasSessionHint);
+
+  async function refreshPushCard() {
+    const textEl = mainEl.querySelector('#push-status-text');
+    const enableBtn = mainEl.querySelector('#btn-push-enable');
+    const testBtn = mainEl.querySelector('#btn-push-test');
+    if (!textEl || !enableBtn || !testBtn) return;
+    const status = isLoggedIn() ? await getPushStatus() : 'guest';
+    const textKey = {
+      guest: 'settings.pushStatusGuest',
+      'needs-install': 'settings.pushStatusNeedsInstall',
+      unsupported: 'settings.pushStatusUnsupported',
+      denied: 'settings.pushStatusDenied',
+      default: 'settings.pushStatusOff',
+      'granted-unsubscribed': 'settings.pushStatusOff',
+      subscribed: 'settings.pushStatusOn'
+    }[status];
+    textEl.textContent = t(textKey);
+    enableBtn.hidden = !(status === 'default' || status === 'granted-unsubscribed');
+    testBtn.hidden = status !== 'subscribed';
+  }
+
+  async function handleEnablePush() {
+    // enablePush chiama requestPermission come primo await: resta dentro il gesto (iOS).
+    const res = await enablePush();
+    if (res.ok) showToast(t('toast.pushEnabled'));
+    else if (res.reason === 'denied') showToast(t('toast.pushDenied'), 'error');
+    else if (res.reason === 'needs-install') showToast(t('settings.pushStatusNeedsInstall'));
+    else if (res.reason === 'unsupported') showToast(t('settings.pushStatusUnsupported'));
+    else showToast(t('toast.pushError'), 'error');
+    await refreshPushCard();
+    return res.ok;
+  }
+
+  refreshPushCard();
+
+  mainEl.querySelector('#btn-push-enable')?.addEventListener('click', handleEnablePush);
+
+  mainEl.querySelector('#btn-push-test')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const res = await sendTestPush();
+      showToast(res?.sent ? t('toast.pushTestSent') : t('toast.pushTestFailed'), res?.sent ? undefined : 'error');
+    } catch (err) {
+      console.warn('[HydroPop push] test failed', err);
+      showToast(t('toast.pushTestFailed'), 'error');
+    } finally {
+      btn.disabled = false;
+      refreshPushCard();
+    }
+  });
+
   mainEl.querySelector('#toggle-reminders')?.addEventListener('change', async (e) => {
     const enabled = e.target.checked;
     store.updateSettings({ smartReminders: enabled });
-    if (enabled && 'Notification' in window && Notification.permission === 'default') {
-      const perm = await Notification.requestPermission().catch(() => 'denied');
-      showToast(perm === 'granted' ? t('toast.remindersOn') : t('toast.remindersSavedNoBrowser'));
-    } else {
-      showToast(enabled ? t('toast.remindersActive') : t('toast.remindersOff'));
+    if (enabled && isLoggedIn() && 'Notification' in window) {
+      // Permesso da chiedere: niente await prima, così su iOS resta dentro il gesto.
+      if (Notification.permission === 'default') {
+        await handleEnablePush();
+        return;
+      }
+      if (Notification.permission === 'granted' && (await getPushStatus()) !== 'subscribed') {
+        await handleEnablePush();
+        return;
+      }
     }
+    showToast(enabled ? t('toast.remindersActive') : t('toast.remindersOff'));
   });
 
   mainEl.querySelector('#input-wake')?.addEventListener('change', (e) => {
