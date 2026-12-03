@@ -189,8 +189,9 @@ export async function showLocalTestNotification(title, body) {
     await reg.showNotification(title, {
       body,
       icon: './icons/icon-192.png',
-      badge: './icons/icon-192.png',
+      badge: './icons/badge-96.png',
       tag: 'hydration-local-test',
+      vibrate: [200, 100, 200],
       data: { url: './' }
     });
     return { ok: true };

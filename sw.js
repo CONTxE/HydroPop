@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hydropop-v30';
+const CACHE_NAME = 'hydropop-v31';
 const FONT_CACHE_NAME = 'hydropop-fonts-v1';
 const APP_SHELL_ASSETS = [
   './',
@@ -30,6 +30,7 @@ const APP_SHELL_ASSETS = [
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './icons/badge-96.png',
   './icons/shortcut-250-96.png',
   './icons/shortcut-250-192.png',
   './icons/shortcut-500-96.png',
@@ -150,9 +151,10 @@ self.addEventListener('push', (event) => {
   const options = {
     body: payload.body || '',
     icon: './icons/icon-192.png',
-    badge: './icons/icon-192.png',
+    badge: './icons/badge-96.png',
     tag: payload.tag || 'hydration-reminder',
     renotify: true,
+    vibrate: [200, 100, 200],
     data: { url: payload.url || './' }
   };
   event.waitUntil(self.registration.showNotification(title, options));
