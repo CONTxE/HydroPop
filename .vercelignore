@@ -7,3 +7,5 @@
 .git
 .gitignore
 *.zip
+supabase
+supabase/**
