@@ -167,12 +167,46 @@ export async function disablePush() {
   }
 }
 
-export async function sendTestPush() {
+export function canShowLocalNotification() {
+  if (isIos() && !isStandalone()) return false;
+  return 'Notification' in window && 'serviceWorker' in navigator && Notification.permission !== 'denied';
+}
+
+/**
+ * Test locale: niente server, controlla solo permesso + Service Worker + visualizzazione.
+ * Da chiamare dentro il click (requestPermission è il primo await).
+ */
+export async function showLocalTestNotification(title, body) {
+  if (isIos() && !isStandalone()) return { ok: false, reason: 'needs-install' };
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) return { ok: false, reason: 'unsupported' };
+  const permission =
+    Notification.permission === 'default'
+      ? await Notification.requestPermission().catch(() => 'denied')
+      : Notification.permission;
+  if (permission !== 'granted') return { ok: false, reason: 'denied' };
+  try {
+    const reg = await getRegistration();
+    await reg.showNotification(title, {
+      body,
+      icon: './icons/icon-192.png',
+      badge: './icons/icon-192.png',
+      tag: 'hydration-local-test',
+      data: { url: './' }
+    });
+    return { ok: true };
+  } catch (err) {
+    console.warn('[HydroPop push] local test failed', err);
+    return { ok: false, reason: 'error' };
+  }
+}
+
+/** Test dal server. Con delaySeconds > 0 la push parte dopo: puoi chiudere l'app. */
+export async function sendTestPush({ delaySeconds = 0 } = {}) {
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();
   const supabase = await getSupabaseClient();
   const { data, error } = await supabase.functions.invoke('send-test-push', {
-    body: { endpoint: sub?.endpoint || null }
+    body: { endpoint: sub?.endpoint || null, delaySeconds }
   });
   if (error) throw error;
   return data;

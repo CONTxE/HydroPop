@@ -5,7 +5,13 @@ import { playBloop } from '../audio.js';
 import { escapeHtml, formatRelativeTime, formatTime, formatVolume } from '../utils/format.js';
 import { showToast } from '../ui/toast.js';
 import { bindEvolutionCards, renderEvolutionCardsHtml } from '../ui/modals.js';
-import { enablePush, getPushStatus, sendTestPush } from '../push.js';
+import {
+  canShowLocalNotification,
+  enablePush,
+  getPushStatus,
+  sendTestPush,
+  showLocalTestNotification
+} from '../push.js';
 
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB guard against malformed oversized files
 const GOAL_MIN = 1000;
@@ -241,6 +247,9 @@ export function renderSettingsView(mainEl, store, handlers) {
             <div class="account-actions-row">
               <button type="button" class="btn-secondary" id="btn-push-enable" hidden>
                 ${escapeHtml(t('settings.pushEnableBtn'))}
+              </button>
+              <button type="button" class="btn-secondary" id="btn-push-local-test" hidden>
+                ${escapeHtml(t('settings.pushLocalTestBtn'))}
               </button>
               <button type="button" class="btn-secondary" id="btn-push-test" hidden>
                 ${escapeHtml(t('settings.pushTestBtn'))}
@@ -509,8 +518,11 @@ export function renderSettingsView(mainEl, store, handlers) {
     const textEl = mainEl.querySelector('#push-status-text');
     const enableBtn = mainEl.querySelector('#btn-push-enable');
     const testBtn = mainEl.querySelector('#btn-push-test');
-    if (!textEl || !enableBtn || !testBtn) return;
-    const status = isLoggedIn() ? await getPushStatus() : 'guest';
+    const localBtn = mainEl.querySelector('#btn-push-local-test');
+    if (!textEl || !enableBtn || !testBtn || !localBtn) return;
+    const deviceStatus = await getPushStatus();
+    const status = isLoggedIn() ? deviceStatus : 'guest';
+    localBtn.hidden = !canShowLocalNotification();
     const textKey = {
       guest: 'settings.pushStatusGuest',
       'needs-install': 'settings.pushStatusNeedsInstall',
@@ -541,12 +553,23 @@ export function renderSettingsView(mainEl, store, handlers) {
 
   mainEl.querySelector('#btn-push-enable')?.addEventListener('click', handleEnablePush);
 
+  mainEl.querySelector('#btn-push-local-test')?.addEventListener('click', async () => {
+    const res = await showLocalTestNotification(t('toast.pushLocalTitle'), t('toast.pushLocalBody'));
+    if (!res.ok) {
+      if (res.reason === 'denied') showToast(t('toast.pushDenied'), 'error');
+      else if (res.reason === 'needs-install') showToast(t('settings.pushStatusNeedsInstall'));
+      else showToast(t('toast.pushError'), 'error');
+    }
+    refreshPushCard();
+  });
+
   mainEl.querySelector('#btn-push-test')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;
     try {
-      const res = await sendTestPush();
-      showToast(res?.sent ? t('toast.pushTestSent') : t('toast.pushTestFailed'), res?.sent ? undefined : 'error');
+      const res = await sendTestPush({ delaySeconds: 10 });
+      const ok = Boolean(res?.scheduled || res?.sent);
+      showToast(ok ? t('toast.pushTestScheduled') : t('toast.pushTestFailed'), ok ? undefined : 'error');
     } catch (err) {
       console.warn('[HydroPop push] test failed', err);
       showToast(t('toast.pushTestFailed'), 'error');

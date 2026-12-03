@@ -24,9 +24,11 @@ Deno.serve(async (req) => {
   const userId = userData.user.id;
 
   let endpoint: string | null = null;
+  let delaySeconds = 0;
   try {
     const body = await req.json();
     if (typeof body?.endpoint === 'string') endpoint = body.endpoint;
+    delaySeconds = Math.min(30, Math.max(0, Math.round(Number(body?.delaySeconds) || 0)));
   } catch {
     // body opzionale
   }
@@ -48,15 +50,27 @@ Deno.serve(async (req) => {
   if (error) return json({ error: error.message }, 500);
   if (!subs?.length) return json({ sent: 0, error: 'no_subscription' }, 404);
 
-  let sent = 0;
-  const gone: string[] = [];
-  for (const sub of subs as SubscriptionRow[]) {
-    const msg = messagesFor(sub.lang);
-    const result = await sendPush(sub, { title: msg.testTitle, body: msg.testBody, tag: 'hydration-test', url: './' });
-    if (result === 'sent') sent += 1;
-    else if (result === 'gone') gone.push(sub.id);
-  }
-  if (gone.length) await admin.from('push_subscriptions').delete().in('id', gone);
+  const run = async () => {
+    if (delaySeconds) await new Promise((r) => setTimeout(r, delaySeconds * 1000));
+    let sent = 0;
+    const gone: string[] = [];
+    for (const sub of subs as SubscriptionRow[]) {
+      const msg = messagesFor(sub.lang);
+      const result = await sendPush(sub, { title: msg.testTitle, body: msg.testBody, tag: 'hydration-test', url: './' });
+      if (result === 'sent') sent += 1;
+      else if (result === 'gone') gone.push(sub.id);
+    }
+    if (gone.length) await admin.from('push_subscriptions').delete().in('id', gone);
+    return { sent, removed: gone.length };
+  };
 
-  return json({ sent, removed: gone.length }, sent ? 200 : 502);
+  // Con ritardo rispondiamo subito e inviamo in background: l'utente può chiudere l'app.
+  if (delaySeconds) {
+    const task = run().catch((err) => console.error('[push] delayed test failed', err));
+    // deno-lint-ignore no-explicit-any
+    (globalThis as any).EdgeRuntime?.waitUntil(task);
+    return json({ scheduled: subs.length, delaySeconds });
+  }
+  const res = await run();
+  return json(res, res.sent ? 200 : 502);
 });
