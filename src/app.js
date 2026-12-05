@@ -35,7 +35,7 @@ import {
   syncTodayView
 } from './views/today.js';
 import { renderHistoryView } from './views/history.js';
-import { renderSettingsView } from './views/settings.js';
+import { renderSettingsView, updateSettingsAccountSync } from './views/settings.js';
 
 const browserStorage = createBrowserStorageAdapter();
 initI18n({ storage: browserStorage });
@@ -93,9 +93,11 @@ const installBtn = document.getElementById('btn-install-pwa');
 const cloudSync = createCloudSyncManager({
   store,
   storage: browserStorage,
-  onStatusChange: () => {
+  onStatusChange: (snap) => {
     if (!isOnboardingPending && currentTab === 'impostazioni') {
-      render();
+      if (!updateSettingsAccountSync(mainEl, snap, getSettingsAccountHandlers())) {
+        render();
+      }
     }
   },
   onRemoteDataApplied: () => {
@@ -438,6 +440,65 @@ function showOnboardingScreen() {
   });
 }
 
+function getSettingsAccountHandlers() {
+  return {
+    onOpenAuth: (mode = 'login') => openAuthFlow({ initialMode: mode }),
+    onManualSync: async () => {
+      const res = await cloudSync.syncNow({ reason: 'manual' });
+      if (res.ok) {
+        showToast(t('toast.cloudSynced'));
+      } else if (res.reason === 'offline') {
+        showToast(t('toast.offlineQueued'));
+      } else if (res.error) {
+        showToast(res.error, 'error');
+      }
+    },
+    onOpenLogout: () => {
+      const snap = cloudSync.getSnapshot();
+      openLogoutConfirmModal(
+        {
+          email: snap.userEmail,
+          hasPendingChanges: snap.pendingChanges,
+          isOnline: snap.isOnline,
+          hasSyncError: snap.status === 'error'
+        },
+        {
+          onConfirmLogout: async () => {
+            await disablePush();
+            await cloudSync.logout();
+            currentTab = 'oggi';
+            selectedHistoryDayKey = store.todayKey();
+            historyWeekOffset = 0;
+            pendingQuickRehydrate = null;
+            applyTheme(store.getState().settings.theme);
+            showOnboardingScreen();
+            showToast(t('toast.loggedOut'));
+          }
+        }
+      );
+    },
+    onOpenDeleteAccount: () => {
+      const snap = cloudSync.getSnapshot();
+      openDeleteAccountModal(
+        { email: snap.userEmail, isOnline: snap.isOnline },
+        {
+          onConfirmDelete: async () => {
+            await cloudSync.deleteAccount();
+            await disablePush();
+            currentTab = 'oggi';
+            selectedHistoryDayKey = store.todayKey();
+            historyWeekOffset = 0;
+            pendingQuickRehydrate = null;
+            applyTheme(store.getState().settings.theme);
+            showOnboardingScreen();
+            showToast(t('toast.accountDeleted'));
+          }
+        }
+      );
+    }
+  };
+}
+
 function render() {
   if (isOnboardingPending || !mainEl) return;
 
@@ -466,59 +527,7 @@ function render() {
         if (headerTitleEl) headerTitleEl.textContent = t(TAB_TITLE_KEYS[currentTab]);
         render();
       },
-      onOpenAuth: (mode = 'login') => openAuthFlow({ initialMode: mode }),
-      onManualSync: async () => {
-        const res = await cloudSync.syncNow({ reason: 'manual' });
-        if (res.ok) {
-          showToast(t('toast.cloudSynced'));
-        } else if (res.reason === 'offline') {
-          showToast(t('toast.offlineQueued'));
-        } else if (res.error) {
-          showToast(res.error, 'error');
-        }
-      },
-      onOpenLogout: () => {
-        const snap = cloudSync.getSnapshot();
-        openLogoutConfirmModal(
-          {
-            email: snap.userEmail,
-            hasPendingChanges: snap.pendingChanges,
-            isOnline: snap.isOnline
-          },
-          {
-            onConfirmLogout: async () => {
-              await disablePush();
-              await cloudSync.logout();
-              currentTab = 'oggi';
-              selectedHistoryDayKey = store.todayKey();
-              historyWeekOffset = 0;
-              pendingQuickRehydrate = null;
-              applyTheme(store.getState().settings.theme);
-              showOnboardingScreen();
-              showToast(t('toast.loggedOut'));
-            }
-          }
-        );
-      },
-      onOpenDeleteAccount: () => {
-        const snap = cloudSync.getSnapshot();
-        openDeleteAccountModal(
-          { email: snap.userEmail, isOnline: snap.isOnline },
-          {
-            onConfirmDelete: async () => {
-              await cloudSync.deleteAccount();
-              await disablePush();
-              currentTab = 'oggi';
-              selectedHistoryDayKey = store.todayKey();
-              historyWeekOffset = 0;
-              pendingQuickRehydrate = null;
-              applyTheme(store.getState().settings.theme);
-              showOnboardingScreen();
-              showToast(t('toast.accountDeleted'));
-            }
-          }
-        );
-      },
+      ...getSettingsAccountHandlers(),
       onOpenPrivacy: () => openPrivacyPolicyModal(),
       onOpenProfile: () =>
         openProfileModal(

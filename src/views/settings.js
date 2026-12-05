@@ -107,6 +107,21 @@ function renderAccountSyncSection(sync) {
   `;
 }
 
+function bindAccountSyncActions(container, handlers) {
+  container.querySelector('#btn-account-auth')?.addEventListener('click', () => handlers.onOpenAuth?.('login'));
+  container.querySelector('#btn-account-sync')?.addEventListener('click', () => handlers.onManualSync?.());
+  container.querySelector('#btn-account-logout')?.addEventListener('click', () => handlers.onOpenLogout?.());
+  container.querySelector('#btn-account-delete')?.addEventListener('click', () => handlers.onOpenDeleteAccount?.());
+}
+
+export function updateSettingsAccountSync(mainEl, sync, handlers) {
+  const slot = mainEl?.querySelector('#settings-account-sync-slot');
+  if (!slot) return false;
+  slot.innerHTML = renderAccountSyncSection(sync);
+  bindAccountSyncActions(slot, handlers);
+  return true;
+}
+
 export function renderSettingsView(mainEl, store, handlers) {
   const state = store.getState();
   const { settings, profile } = state;
@@ -125,9 +140,10 @@ export function renderSettingsView(mainEl, store, handlers) {
   const displayName = profile.name === 'Ospite' ? t('common.guestName') : profile.name;
   const currentLang = getLanguage();
   const glassesWord = glassesApprox === 1 ? t('onboarding.glassSingular') : t('onboarding.glassPlural');
+  const isSameView = Boolean(mainEl.querySelector('[data-view="impostazioni"]'));
 
   mainEl.innerHTML = `
-    <div class="view-stack view-fade" data-view="impostazioni">
+    <div class="view-stack${isSameView ? '' : ' view-fade'}" data-view="impostazioni">
       <div class="profile-card">
         <div class="profile-card__left">
           <div class="profile-avatar" aria-hidden="true">
@@ -150,7 +166,7 @@ export function renderSettingsView(mainEl, store, handlers) {
         </button>
       </div>
 
-      ${renderAccountSyncSection(sync)}
+      <div id="settings-account-sync-slot">${renderAccountSyncSection(sync)}</div>
 
       <section class="settings-section">
         <div class="settings-section__head">
@@ -701,9 +717,6 @@ export function renderSettingsView(mainEl, store, handlers) {
   });
 
   mainEl.querySelector('#btn-reset-demo')?.addEventListener('click', handlers.onOpenReset);
-  mainEl.querySelector('#btn-account-auth')?.addEventListener('click', () => handlers.onOpenAuth?.('login'));
-  mainEl.querySelector('#btn-account-sync')?.addEventListener('click', () => handlers.onManualSync?.());
-  mainEl.querySelector('#btn-account-logout')?.addEventListener('click', () => handlers.onOpenLogout?.());
-  mainEl.querySelector('#btn-account-delete')?.addEventListener('click', () => handlers.onOpenDeleteAccount?.());
+  bindAccountSyncActions(mainEl, handlers);
   mainEl.querySelector('#btn-open-privacy')?.addEventListener('click', () => handlers.onOpenPrivacy?.());
 }

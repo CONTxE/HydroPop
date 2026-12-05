@@ -157,7 +157,15 @@ export async function disablePush() {
     if (!sub) return;
     try {
       const supabase = await getSupabaseClient();
-      await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+      const { data } = await supabase.auth.getSession();
+      const userId = data?.session?.user?.id;
+      if (userId) {
+        await supabase
+          .from('push_subscriptions')
+          .delete()
+          .eq('user_id', userId)
+          .eq('endpoint', sub.endpoint);
+      }
     } catch {
       // offline: la riga verrà rimossa al primo invio fallito (410)
     }

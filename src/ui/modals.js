@@ -1118,8 +1118,8 @@ export function openPasswordRecoveryModal({ onUpdatePassword }) {
   );
 }
 
-export function openLogoutConfirmModal({ email, hasPendingChanges, isOnline }, { onConfirmLogout }) {
-  const offlineWarning = hasPendingChanges && !isOnline;
+export function openLogoutConfirmModal({ email, hasPendingChanges, isOnline, hasSyncError = false }, { onConfirmLogout }) {
+  const offlineWarning = Boolean(hasPendingChanges && (!isOnline || hasSyncError));
   openModal(
     `
     <div class="modal-header">
