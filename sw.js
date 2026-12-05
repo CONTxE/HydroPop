@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hydropop-v31';
+const CACHE_NAME = 'hydropop-v32';
 const FONT_CACHE_NAME = 'hydropop-fonts-v1';
 const APP_SHELL_ASSETS = [
   './',
