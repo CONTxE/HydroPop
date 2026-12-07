@@ -224,8 +224,10 @@ export function renderOnboardingView(
   });
 
   const setGoalClamped = (nextVal) => {
+    const numVal = Number(nextVal);
+    if (!Number.isFinite(numVal)) return;
     manualGoalTouched = true;
-    const rounded = Math.round(nextVal / 50) * 50;
+    const rounded = Math.round(numVal / 50) * 50;
     dailyGoal = Math.min(GOAL_MAX, Math.max(GOAL_MIN, rounded));
     updateGoalDisplay();
   };

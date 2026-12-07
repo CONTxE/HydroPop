@@ -23,6 +23,8 @@ export const ALL_STORAGE_KEYS = [
 export const DEFAULT_PROFILE_NAME = 'Ospite';
 export const MAX_TOMBSTONES = 500;
 export const TOMBSTONE_TTL_MS = 45 * 24 * 60 * 60 * 1000;
+export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
+export const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export const VALID_UNITS = new Set(['ml', 'oz']);
 export const VALID_ACTIVITIES = new Set(['light', 'moderate', 'active']);
@@ -105,6 +107,18 @@ export function createBrowserStorageAdapter(storageObj = globalThis.localStorage
       } catch {
         // Ignore storage errors
       }
+    },
+    keys() {
+      try {
+        const result = [];
+        for (let i = 0; i < storageObj.length; i++) {
+          const k = storageObj.key(i);
+          if (typeof k === 'string') result.push(k);
+        }
+        return result;
+      } catch {
+        return [];
+      }
     }
   };
 }
@@ -123,7 +137,10 @@ function isValidDateKey(key) {
 }
 
 export function sumEffectiveMl(sips) {
-  return (sips || []).reduce((sum, item) => sum + (item.effectiveMl ?? item.amountMl), 0);
+  return (sips || []).reduce((sum, item) => {
+    const val = Number(item?.effectiveMl ?? item?.amountMl);
+    return sum + (Number.isFinite(val) && val > 0 ? val : 0);
+  }, 0);
 }
 
 function sanitizeSip(rawSip, idx, clock = defaultClock) {
@@ -374,7 +391,7 @@ export function sanitizeTombstones(rawTombstones, clock = defaultClock) {
   for (const [id, ts] of Object.entries(rawTombstones)) {
     const cleanId = typeof id === 'string' ? id.trim().slice(0, 64) : '';
     const numTs = Number(ts);
-    if (!cleanId || !Number.isFinite(numTs) || numTs <= 0) continue;
+    if (!cleanId || DANGEROUS_KEYS.has(cleanId) || !Number.isFinite(numTs) || numTs <= 0) continue;
     if (numTs >= cutoff) {
       entries.push([cleanId, numTs]);
     }
@@ -454,10 +471,41 @@ export function resetStorage(storage = createBrowserStorageAdapter(), clock = de
   return fresh;
 }
 
+export function clearSessionAndCacheStorage() {
+  try {
+    if (typeof globalThis.sessionStorage !== 'undefined' && globalThis.sessionStorage) {
+      globalThis.sessionStorage.clear();
+    }
+  } catch {
+    // Ignore sessionStorage errors
+  }
+
+  try {
+    if (typeof globalThis.caches !== 'undefined' && typeof globalThis.caches.keys === 'function') {
+      return globalThis.caches
+        .keys()
+        .then((keys) => Promise.all(keys.map((key) => globalThis.caches.delete(key))))
+        .catch(() => {});
+    }
+  } catch {
+    // Ignore Cache API errors
+  }
+  return Promise.resolve();
+}
+
 export function wipeAllLocalData(storage = createBrowserStorageAdapter(), clock = defaultClock) {
   for (const key of ALL_STORAGE_KEYS) {
     storage.removeItem(key);
   }
+  storage.removeItem('hydropop_push_active');
+  if (typeof storage.keys === 'function') {
+    for (const key of storage.keys()) {
+      if (key.startsWith('sb-') || (key.startsWith('hydropop_') && key !== 'hydropop_lang')) {
+        storage.removeItem(key);
+      }
+    }
+  }
+  clearSessionAndCacheStorage();
   return createDefaultData(clock);
 }
 
@@ -471,28 +519,70 @@ export function exportBackupJson(data, clock = defaultClock) {
   return JSON.stringify(payload, null, 2);
 }
 
+function getUtf8ByteLength(text) {
+  if (typeof TextEncoder !== 'undefined') {
+    return new TextEncoder().encode(text).length;
+  }
+  return text.length * 2;
+}
+
+function assertSafeJsonStructure(node, depth = 0) {
+  if (depth > 32) {
+    throw new Error(t('err.backupBadFormat'));
+  }
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (let i = 0; i < node.length; i++) {
+      assertSafeJsonStructure(node[i], depth + 1);
+    }
+    return;
+  }
+  for (const key of Object.getOwnPropertyNames(node)) {
+    if (DANGEROUS_KEYS.has(key)) {
+      throw new Error(t('err.backupBadFormat'));
+    }
+    assertSafeJsonStructure(node[key], depth + 1);
+  }
+}
+
 export function parseBackupJson(jsonText, clock = defaultClock) {
   if (typeof jsonText !== 'string' || !jsonText.trim()) {
     throw new Error(t('err.backupEmpty'));
   }
 
+  if (getUtf8ByteLength(jsonText) > MAX_BACKUP_BYTES) {
+    throw new Error(t('toast.backupTooLarge'));
+  }
+
+  let hasDangerousKey = false;
   let parsed;
   try {
-    parsed = JSON.parse(jsonText);
+    parsed = JSON.parse(jsonText, (key, value) => {
+      if (DANGEROUS_KEYS.has(key)) {
+        hasDangerousKey = true;
+      }
+      return value;
+    });
   } catch {
     throw new Error(t('err.backupInvalidJson'));
   }
 
-  if (!isPlainObject(parsed)) {
+  if (hasDangerousKey || !isPlainObject(parsed)) {
     throw new Error(t('err.backupBadFormat'));
   }
 
-  if (parsed.app && parsed.app !== 'HydroPop') {
+  assertSafeJsonStructure(parsed);
+
+  if (parsed.app !== undefined && parsed.app !== 'HydroPop') {
     throw new Error(t('err.backupWrongApp'));
   }
 
   const candidate = isPlainObject(parsed.data) ? parsed.data : parsed;
-  if (!isPlainObject(candidate) || !isPlainObject(candidate.logs) || !Number.isFinite(Number(candidate.dailyGoal))) {
+  if (
+    !isPlainObject(candidate) ||
+    !isPlainObject(candidate.logs) ||
+    !Number.isFinite(Number(candidate.dailyGoal))
+  ) {
     throw new Error(t('err.backupIncomplete'));
   }
 

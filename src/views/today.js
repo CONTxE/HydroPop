@@ -39,10 +39,11 @@ function renderQuickGridHtml(drinkId, unit) {
 function computeTodayMetrics(store) {
   const state = store.getState();
   const unit = state.settings.unit;
-  const goalMl = store.getEffectiveDailyGoal();
+  const goalMl = Math.max(1, Number(store.getEffectiveDailyGoal()) || 2500);
   const todayLogs = store.getDayLogs();
-  const totalMl = store.getDayTotalMl();
-  const percent = Math.round((totalMl / goalMl) * 100);
+  const rawTotalMl = Number(store.getDayTotalMl());
+  const totalMl = Number.isFinite(rawTotalMl) && rawTotalMl > 0 ? rawTotalMl : 0;
+  const percent = Math.max(0, Math.round((totalMl / goalMl) * 100));
   const remainingMl = Math.max(0, goalMl - totalMl);
   const surplusMl = Math.max(0, totalMl - goalMl);
   const streak = store.calculateStreak();

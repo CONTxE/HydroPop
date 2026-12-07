@@ -209,6 +209,7 @@ function handleAddWater(amountMl, presetLabel, overrideDrinkId = null) {
     drinkId: drink.id,
     label: presetLabel || drink.label
   });
+  if (!entry) return;
 
   const newTotal = store.getDayTotalMl();
   const goal = store.getEffectiveDailyGoal();
@@ -634,10 +635,27 @@ installBtn?.addEventListener('click', async () => {
 });
 
 if ('serviceWorker' in navigator) {
+  let swRegistration = null;
+  let swRefreshing = false;
+  const hadControllerOnLoad = Boolean(navigator.serviceWorker.controller);
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadControllerOnLoad || swRefreshing) return;
+    swRefreshing = true;
+    window.location.reload();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && swRegistration) {
+      swRegistration.update().catch(() => {});
+    }
+  });
+
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('./sw.js', { updateViaCache: 'none' })
       .then((reg) => {
+        swRegistration = reg;
         reg.update().catch(() => {});
       })
       .catch(() => {});

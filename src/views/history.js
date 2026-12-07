@@ -16,10 +16,20 @@ export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0,
   const selectedDay = days.find((d) => d.key === activeKey) || days[days.length - 1];
   const selectedGoalMl = selectedDay.goalMl;
 
-  const totalWeekMl = days.reduce((s, d) => s + d.totalMl, 0);
+  const totalWeekMl = days.reduce((s, d) => s + (Number.isFinite(d.totalMl) && d.totalMl > 0 ? d.totalMl : 0), 0);
   const hasAnyWeekData = totalWeekMl > 0;
-  const maxChartMl = Math.max(selectedGoalMl * 1.2, ...days.map((d) => Math.max(d.totalMl, d.goalMl)), 1000);
-  const targetBottomPct = Math.max(12, Math.min(92, (selectedGoalMl / maxChartMl) * 100));
+  const safeSelectedGoalMl = Number.isFinite(selectedGoalMl) && selectedGoalMl > 0 ? selectedGoalMl : 2500;
+  const maxChartMl = Math.max(
+    safeSelectedGoalMl * 1.2,
+    ...days.map((d) =>
+      Math.max(
+        Number.isFinite(d.totalMl) && d.totalMl > 0 ? d.totalMl : 0,
+        Number.isFinite(d.goalMl) && d.goalMl > 0 ? d.goalMl : 0
+      )
+    ),
+    1000
+  );
+  const targetBottomPct = Math.max(12, Math.min(92, (safeSelectedGoalMl / maxChartMl) * 100));
 
   const avgMl = Math.round(totalWeekMl / days.length);
   const reachedCount = days.filter((d) => d.reached).length;

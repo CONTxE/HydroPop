@@ -27,6 +27,9 @@ import {
   formatVolume
 } from '../src/utils/format.js';
 import { createHydrationStore } from '../src/state.js';
+import { setLanguage } from '../src/i18n.js';
+
+setLanguage('it', { persist: false });
 
 describe('HydroPop Format Utils (src/utils/format.js)', () => {
   it('formatta date, volumi (ml e fl oz), tempo relativo deterministico e HTML escaping', () => {

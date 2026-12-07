@@ -9,7 +9,7 @@ import { t } from './i18n.js';
 export const SUPABASE_URL = 'https://gubckaieeoaibfyqellz.supabase.co';
 export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Jj2z13-rIlyfCyj_Db_1kg_0FhLSkJJ';
 
-const SUPABASE_ESM_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const SUPABASE_ESM_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
 
 let clientInstance = null;
 let loadingPromise = null;

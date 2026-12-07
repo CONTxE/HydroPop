@@ -66,8 +66,73 @@ export type SubscriptionRow = {
 
 export type PushPayload = { title: string; body: string; tag: string; url: string };
 
-// Ritorna 'sent', 'gone' (iscrizione scaduta, da cancellare) o 'error'.
+export function timingSafeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const bufA = enc.encode(a);
+  const bufB = enc.encode(b);
+  const maxLen = Math.max(bufA.length, bufB.length);
+  let diff = bufA.length ^ bufB.length;
+  for (let i = 0; i < maxLen; i++) {
+    diff |= (bufA[i] ?? 0) ^ (bufB[i] ?? 0);
+  }
+  return diff === 0;
+}
+
+function isPrivateOrLocalIpv4(host: string): boolean {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!m) return false;
+  const [a, b, c, d] = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+  if ([a, b, c, d].some((n) => n < 0 || n > 255)) return true;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a >= 224) return true;
+  return false;
+}
+
+/**
+ * Validazione anti-SSRF per endpoint Web Push:
+ * consente solo URL HTTPS pubblici su porta standard senza credenziali né indirizzi locali/privati.
+ */
+export function isSafePushEndpoint(rawUrl: unknown): boolean {
+  if (typeof rawUrl !== 'string' || rawUrl.length === 0 || rawUrl.length > 1024) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+  if (parsed.username !== '' || parsed.password !== '') return false;
+  if (parsed.port !== '' && parsed.port !== '443') return false;
+
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
+  if (!host || !host.includes('.')) return false;
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.arpa')
+  ) {
+    return false;
+  }
+  // Rifiuta indirizzi IPv6 (inclusi ::1, fc00::/7, fe80::/10, IPv4-mapped ::ffff:...) e IPv4 privati/locali.
+  if (host.startsWith('[') || host.includes(':')) return false;
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+    return !isPrivateOrLocalIpv4(host);
+  }
+  return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(host);
+}
+
+// Ritorna 'sent', 'gone' (iscrizione scaduta o non valida, da cancellare) o 'error'.
 export async function sendPush(sub: SubscriptionRow, payload: PushPayload): Promise<'sent' | 'gone' | 'error'> {
+  if (!isSafePushEndpoint(sub.endpoint)) {
+    console.warn('[push] blocked unsafe push endpoint');
+    return 'gone';
+  }
   try {
     await webpush.sendNotification(
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
@@ -135,17 +200,31 @@ export function computePace(data: any, now: Date, timeZone: string) {
   const settings = data?.settings || {};
   const entry = data?.logs?.[dateKey];
 
+  const rawGoalOverride = Number(entry?.goalOverrideMl);
+  const rawGoalSnap = Number(entry?.goalMl);
+  const rawDailyGoal = Number(data?.dailyGoal);
   let base: number;
-  if (entry && Number.isFinite(entry.goalOverrideMl) && entry.goalOverrideMl >= MIN_BASE_GOAL) base = entry.goalOverrideMl;
-  else if (entry && Number.isFinite(entry.goalMl) && entry.goalMl >= MIN_BASE_GOAL) base = entry.goalMl;
-  else base = Math.max(MIN_BASE_GOAL, Number(data?.dailyGoal) || 2500);
-  const bonus = entry && Number.isFinite(entry.intensityBonusMl) && entry.intensityBonusMl > 0 ? entry.intensityBonusMl : 0;
+  if (entry && Number.isFinite(rawGoalOverride) && rawGoalOverride >= MIN_BASE_GOAL) {
+    base = Math.min(6000, Math.round(rawGoalOverride));
+  } else if (entry && Number.isFinite(rawGoalSnap) && rawGoalSnap >= MIN_BASE_GOAL) {
+    base = Math.min(6000, Math.round(rawGoalSnap));
+  } else if (Number.isFinite(rawDailyGoal) && rawDailyGoal >= MIN_BASE_GOAL) {
+    base = Math.min(5000, Math.round(rawDailyGoal));
+  } else {
+    base = 2500;
+  }
+  const rawBonus = Number(entry?.intensityBonusMl);
+  const bonus = entry && Number.isFinite(rawBonus) && rawBonus > 0 ? Math.min(2000, Math.round(rawBonus)) : 0;
   const goalMl = base + bonus;
 
   let totalMl = 0;
-  if (entry && typeof entry.totalMl === 'number') totalMl = entry.totalMl;
-  else if (entry && Array.isArray(entry.sips)) {
-    for (const s of entry.sips) totalMl += Number(s?.effectiveMl ?? s?.amountMl ?? 0) || 0;
+  if (entry && typeof entry.totalMl === 'number' && Number.isFinite(entry.totalMl) && entry.totalMl >= 0) {
+    totalMl = Math.min(50000, entry.totalMl);
+  } else if (entry && Array.isArray(entry.sips)) {
+    for (const s of entry.sips) {
+      const v = Number(s?.effectiveMl ?? s?.amountMl ?? 0);
+      if (Number.isFinite(v) && v > 0) totalMl += Math.min(10000, v);
+    }
   }
 
   if (totalMl >= goalMl) return { status: 'reached' as const, behindMl: 0 };

@@ -22,12 +22,14 @@ export function dateKey(date = new Date()) {
 
 export function formatVolume(ml, unit = 'ml', includeUnit = true) {
   const locale = getLocale();
+  const numMl = Number(ml);
+  const safeMl = Number.isFinite(numMl) && numMl > 0 ? numMl : 0;
   if (unit === 'oz') {
-    const oz = Math.round((ml / 29.5735) * 10) / 10;
+    const oz = Math.round((safeMl / 29.5735) * 10) / 10;
     const text = oz.toLocaleString(locale, { maximumFractionDigits: 1 });
     return includeUnit ? `${text} fl oz` : text;
   }
-  const text = Math.round(ml).toLocaleString(locale);
+  const text = Math.round(safeMl).toLocaleString(locale);
   return includeUnit ? `${text} ml` : text;
 }
 

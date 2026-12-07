@@ -18,6 +18,17 @@ import {
 
 const SYNC_DEBOUNCE_MS = 1200;
 
+export function getSafeAuthRedirectUrl(loc = typeof window !== 'undefined' ? window.location : null) {
+  if (!loc || typeof loc.origin !== 'string') return undefined;
+  try {
+    const parsed = new URL(loc.origin);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return undefined;
+    return parsed.origin;
+  } catch {
+    return undefined;
+  }
+}
+
 function getAuthTokenStorageKey() {
   try {
     const host = new URL(SUPABASE_URL).hostname.split('.')[0];
@@ -56,7 +67,8 @@ export function createCloudSyncManager({
   storage = createBrowserStorageAdapter(),
   onStatusChange = null,
   onRemoteDataApplied = null,
-  onPasswordRecovery = null
+  onPasswordRecovery = null,
+  loadSupabaseClient = getSupabaseClient
 }) {
   let meta = readSyncMeta(storage);
   let session = null;
@@ -67,6 +79,8 @@ export function createCloudSyncManager({
   let debounceTimer = null;
   let inFlightSync = null;
   let mutationSeq = 0;
+  let authGeneration = 0;
+  let isSigningOut = false;
 
   const isOnline = () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false);
 
@@ -108,20 +122,22 @@ export function createCloudSyncManager({
 
   function scheduleDebouncedSync() {
     if (debounceTimer) clearTimeout(debounceTimer);
-    if (!session?.user || !isOnline()) {
+    if (isSigningOut || !session?.user || !isOnline()) {
       refreshDerivedStatus();
       emitStatus();
       return;
     }
+    const scheduledGen = authGeneration;
     debounceTimer = setTimeout(() => {
       debounceTimer = null;
+      if (isSigningOut || scheduledGen !== authGeneration || !session?.user) return;
       syncNow({ reason: 'debounced_mutation' });
     }, SYNC_DEBOUNCE_MS);
   }
 
   // Ascolta tutte le mutazioni locali dello store
   store.subscribeMutations(({ reason }) => {
-    if (reason === 'cloud_pull') return;
+    if (reason === 'cloud_pull' || isSigningOut) return;
     mutationSeq += 1;
     meta = {
       ...meta,
@@ -136,11 +152,20 @@ export function createCloudSyncManager({
   });
 
   async function ensureClientReady() {
-    const supabase = await getSupabaseClient();
+    const supabase = await loadSupabaseClient();
     if (!authListenerBound) {
       authListenerBound = true;
       supabase.auth.onAuthStateChange((event, nextSession) => {
+        const prevUserId = session?.user?.id || null;
         session = nextSession || null;
+        const nextUserId = session?.user?.id || null;
+        if (event === 'SIGNED_OUT' || (prevUserId && prevUserId !== nextUserId)) {
+          authGeneration += 1;
+          if (debounceTimer) {
+            clearTimeout(debounceTimer);
+            debounceTimer = null;
+          }
+        }
         if (session?.user?.id) {
           meta = {
             ...meta,
@@ -222,9 +247,20 @@ export function createCloudSyncManager({
   }
 
   async function syncNow({ reason = 'manual', preferRemoteOnEmptyLocal = true } = {}) {
+    if (isSigningOut && reason !== 'pre_logout') {
+      return { ok: false, reason: 'aborted' };
+    }
     if (inFlightSync) return inFlightSync;
 
     const run = async () => {
+      const syncGen = authGeneration;
+      const isSyncStale = (expectedUserId = null) => {
+        if (isSigningOut && reason !== 'pre_logout') return true;
+        if (syncGen !== authGeneration) return true;
+        if (expectedUserId && session?.user?.id !== expectedUserId) return true;
+        return false;
+      };
+
       if (!isOnline()) {
         status = session || hasCachedSessionHint() ? 'offline' : 'guest';
         emitStatus();
@@ -234,11 +270,14 @@ export function createCloudSyncManager({
       let supabase;
       try {
         supabase = await ensureClientReady();
+        if (isSyncStale()) return { ok: false, reason: 'aborted' };
         if (!session) {
           const { data } = await supabase.auth.getSession();
+          if (isSyncStale()) return { ok: false, reason: 'aborted' };
           session = data?.session || null;
         }
       } catch (err) {
+        if (isSyncStale()) return { ok: false, reason: 'aborted' };
         status = hasCachedSessionHint() ? 'offline' : 'guest';
         lastError = translateSupabaseError(err);
         emitStatus();
@@ -265,6 +304,9 @@ export function createCloudSyncManager({
           .maybeSingle();
 
         if (fetchErr) throw fetchErr;
+        if (isSyncStale(userId)) {
+          return { ok: false, reason: 'aborted' };
+        }
 
         // Rileggi sempre lo stato locale più recente dopo il fetch per includere eventuali tocchi avvenuti durante l'attesa
         const seqAfterFetch = mutationSeq;
@@ -291,6 +333,10 @@ export function createCloudSyncManager({
           }
         }
 
+        if (isSyncStale(userId)) {
+          return { ok: false, reason: 'aborted' };
+        }
+
         const seqBeforePush = mutationSeq;
         if (stateToPush) {
           const { error: upsertErr } = await supabase.from('user_hydration_data').upsert(
@@ -302,6 +348,10 @@ export function createCloudSyncManager({
             { onConflict: 'user_id' }
           );
           if (upsertErr) throw upsertErr;
+        }
+
+        if (isSyncStale(userId)) {
+          return { ok: false, reason: 'aborted' };
         }
 
         const hasNewLocalEdits = mutationSeq !== seqBeforePush;
@@ -320,12 +370,15 @@ export function createCloudSyncManager({
           onRemoteDataApplied?.({ reason });
         }
 
-        if (hasNewLocalEdits && isOnline() && !debounceTimer) {
+        if (hasNewLocalEdits && isOnline() && !debounceTimer && reason !== 'pre_logout') {
           scheduleDebouncedSync();
         }
 
         return { ok: true, remoteApplied, pushed: Boolean(stateToPush) };
       } catch (err) {
+        if (isSyncStale()) {
+          return { ok: false, reason: 'aborted' };
+        }
         lastError = translateSupabaseError(err, 'Errore di sincronizzazione.');
         status = isOnline() ? 'error' : 'offline';
         emitStatus();
@@ -344,9 +397,11 @@ export function createCloudSyncManager({
       throw new Error(t('err.needInternetSignup'));
     }
     const supabase = await ensureClientReady();
+    const emailRedirectTo = getSafeAuthRedirectUrl();
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
-      password
+      password,
+      ...(emailRedirectTo ? { options: { emailRedirectTo } } : {})
     });
     if (error) {
       throw new Error(translateSupabaseError(error));
@@ -355,6 +410,7 @@ export function createCloudSyncManager({
       throw new Error(t('err.emailConfirmRequired'));
     }
 
+    authGeneration += 1;
     session = data.session;
     beforeInitialSync?.();
     if (name && name.trim()) {
@@ -385,6 +441,7 @@ export function createCloudSyncManager({
     if (error) {
       throw new Error(translateSupabaseError(error));
     }
+    authGeneration += 1;
     session = data.session;
     markOnboardingDone(storage);
     meta = {
@@ -403,10 +460,7 @@ export function createCloudSyncManager({
       throw new Error(t('err.needInternetReset'));
     }
     const supabase = await ensureClientReady();
-    const redirectTo =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}${window.location.pathname}`
-        : undefined;
+    const redirectTo = getSafeAuthRedirectUrl();
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo
     });
@@ -435,21 +489,36 @@ export function createCloudSyncManager({
       await syncNow({ reason: 'pre_logout' }).catch(() => {});
     }
 
+    isSigningOut = true;
+    authGeneration += 1;
+    session = null;
+
     try {
-      const supabase = await ensureClientReady();
-      await supabase.auth.signOut({ scope: 'local' });
-    } catch {
-      // Anche offline possiamo disconnettere la sessione locale
+      try {
+        const supabase = await ensureClientReady();
+        if (isOnline()) {
+          const { error } = await supabase.auth.signOut();
+          if (error) {
+            await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+          }
+        } else {
+          await supabase.auth.signOut({ scope: 'local' });
+        }
+      } catch {
+        // Anche offline possiamo disconnettere la sessione locale
+      }
+
       const key = getAuthTokenStorageKey();
       if (key) storage.removeItem(key);
-    }
 
-    session = null;
-    meta = { pendingChanges: false, lastSyncedAt: null, userId: null, userEmail: null };
-    status = 'guest';
-    lastError = null;
-    store.wipeForLogout();
-    emitStatus();
+      meta = { pendingChanges: false, lastSyncedAt: null, userId: null, userEmail: null };
+      status = 'guest';
+      lastError = null;
+      store.wipeForLogout();
+      emitStatus();
+    } finally {
+      isSigningOut = false;
+    }
   }
 
   async function deleteAccount() {
@@ -466,16 +535,23 @@ export function createCloudSyncManager({
       throw new Error(translateSupabaseError(error, t('delete.errFailed')));
     }
 
-    await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
-    const key = getAuthTokenStorageKey();
-    if (key) storage.removeItem(key);
-
+    isSigningOut = true;
+    authGeneration += 1;
     session = null;
-    meta = { pendingChanges: false, lastSyncedAt: null, userId: null, userEmail: null };
-    status = 'guest';
-    lastError = null;
-    store.wipeForLogout();
-    emitStatus();
+
+    try {
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+      const key = getAuthTokenStorageKey();
+      if (key) storage.removeItem(key);
+
+      meta = { pendingChanges: false, lastSyncedAt: null, userId: null, userEmail: null };
+      status = 'guest';
+      lastError = null;
+      store.wipeForLogout();
+      emitStatus();
+    } finally {
+      isSigningOut = false;
+    }
   }
 
   return {

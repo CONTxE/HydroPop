@@ -148,12 +148,15 @@ export function mergeHydrationData(
   const localIsEmpty = Boolean(preferRemoteOnEmptyLocal && !hasUserActivity(local));
 
   // Unisci tombstone delle eliminazioni prendendo il timestamp più recente
-  const rawDeleted = {};
+  const rawDeleted = Object.create(null);
+  const dangerousKeys = new Set(['__proto__', 'constructor', 'prototype']);
   for (const [id, ts] of Object.entries(local.deletedSipIds || {})) {
+    if (dangerousKeys.has(id)) continue;
     rawDeleted[id] = ts;
   }
   for (const [id, ts] of Object.entries(remote.deletedSipIds || {})) {
-    if (!rawDeleted[id] || ts > rawDeleted[id]) {
+    if (dangerousKeys.has(id)) continue;
+    if (!Object.prototype.hasOwnProperty.call(rawDeleted, id) || ts > rawDeleted[id]) {
       rawDeleted[id] = ts;
     }
   }
