@@ -182,7 +182,9 @@ export function getLocalizedLevelMeta(levelOrMeta) {
 }
 
 export function calculateSmartGoal(weightKg, activity) {
-  const base = weightKg * 32;
+  const numWeight = Number(weightKg);
+  const safeWeight = Number.isFinite(numWeight) ? Math.min(160, Math.max(35, numWeight)) : 68;
+  const base = safeWeight * 32;
   const bonus = activity === 'active' ? 450 : activity === 'moderate' ? 200 : 0;
   const rounded = Math.round((base + bonus) / 50) * 50;
   return Math.min(GOAL_LIMITS.MAX_SMART, Math.max(GOAL_LIMITS.MIN_SMART, rounded));
@@ -531,7 +533,8 @@ export function createHydrationStore({
   }
 
   function getDaysWindow(weekOffset = 0) {
-    const safeOffset = Math.max(0, Math.floor(Number(weekOffset) || 0));
+    const rawOffset = Number(weekOffset);
+    const safeOffset = Number.isFinite(rawOffset) ? Math.min(520, Math.max(0, Math.floor(rawOffset))) : 0;
     const locale = getLocale();
     const today = clock.date();
     const tKey = dateKey(today);
@@ -622,19 +625,27 @@ export function createHydrationStore({
   }
 
   function addDrink({ amountMl, label, drinkId }) {
+    const rawAmount = Math.round(Number(amountMl));
+    if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
+      return null;
+    }
+    const cleanAmount = Math.min(10000, Math.max(1, rawAmount));
+
     applyRolloverIfNeeded();
     const key = todayKey();
     const drink = getDrinkMeta(drinkId || state.settings.selectedDrink);
-    const effectiveMl = Math.round(amountMl * drink.factor);
+    const effectiveMl = Math.max(1, Math.round(cleanAmount * drink.factor));
     const now = clock.now();
     const timeStr = new Date(now).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    const cleanLabel =
+      typeof label === 'string' && label.trim() ? label.trim().slice(0, 40) : drink.label;
 
     const sip = {
       id: `log-${now}-${Math.random().toString(36).slice(2, 6)}`,
-      amountMl,
+      amountMl: cleanAmount,
       effectiveMl,
       drinkId: drink.id,
-      label: label || drink.label,
+      label: cleanLabel,
       time: timeStr,
       timestamp: now
     };
@@ -749,7 +760,11 @@ export function createHydrationStore({
 
   function setBaseDailyGoal(nextMl) {
     applyRolloverIfNeeded();
-    const clamped = Math.min(GOAL_LIMITS.MAX_BASE, Math.max(GOAL_LIMITS.MIN_BASE, Math.round(nextMl)));
+    const parsed = Number(nextMl);
+    if (!Number.isFinite(parsed)) {
+      return state.dailyGoal;
+    }
+    const clamped = Math.min(GOAL_LIMITS.MAX_BASE, Math.max(GOAL_LIMITS.MIN_BASE, Math.round(parsed)));
     state.dailyGoal = clamped;
     const today = todayKey();
     if (state.logs?.[today]) {
@@ -763,7 +778,8 @@ export function createHydrationStore({
 
   function applySmartLifestyleGoal({ weightKg, activity }) {
     applyRolloverIfNeeded();
-    const w = Math.min(160, Math.max(35, Math.round(Number(weightKg))));
+    const rawW = Number(weightKg);
+    const w = Number.isFinite(rawW) ? Math.min(160, Math.max(35, Math.round(rawW))) : state.profile.weightKg;
     const act = VALID_ACTIVITIES.has(activity) ? activity : state.profile.activity;
     state.profile.weightKg = w;
     state.profile.activity = act;
@@ -776,12 +792,14 @@ export function createHydrationStore({
 
   function toggleTodayIntensityBonus(bonusMl = 500) {
     applyRolloverIfNeeded();
+    const rawBonus = Number(bonusMl);
+    const safeBonus = Number.isFinite(rawBonus) && rawBonus > 0 ? Math.min(2000, Math.round(rawBonus)) : 500;
     const key = todayKey();
     const entry = ensureDayEntry(key);
     if (entry.intensityBonusMl > 0) {
       delete entry.intensityBonusMl;
     } else {
-      entry.intensityBonusMl = bonusMl;
+      entry.intensityBonusMl = safeBonus;
     }
     entry.updatedAt = clock.now();
     persist({ reason: 'intensity_bonus' });
@@ -809,7 +827,9 @@ export function createHydrationStore({
   }
 
   function snoozeUrinePrompt(hours = 2) {
-    storage.setItem(URINE_SNOOZE_KEY, String(clock.now() + hours * 3600 * 1000));
+    const rawHours = Number(hours);
+    const safeHours = Number.isFinite(rawHours) && rawHours > 0 ? Math.min(24, rawHours) : 2;
+    storage.setItem(URINE_SNOOZE_KEY, String(clock.now() + safeHours * 3600 * 1000));
   }
 
   function applyAdaptiveGoalAction(action) {

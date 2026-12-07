@@ -7,6 +7,7 @@ import {
   loadPushConfig,
   messagesFor,
   sendPush,
+  timingSafeEqual,
   type SubscriptionRow
 } from '../_shared/push.ts';
 
@@ -21,14 +22,18 @@ Deno.serve(async (req) => {
     console.error(err);
     return json({ error: 'push not configured' }, 500);
   }
-  if (!cfg.cronSecret || req.headers.get('x-cron-secret') !== cfg.cronSecret) {
+  const providedSecret = req.headers.get('x-cron-secret') || '';
+  if (!cfg.cronSecret || !timingSafeEqual(providedSecret, cfg.cronSecret)) {
     return json({ error: 'unauthorized' }, 401);
   }
 
   const { data: subs, error: subsErr } = await admin
     .from('push_subscriptions')
     .select('id, user_id, endpoint, p256dh, auth, timezone, lang, last_sent_at');
-  if (subsErr) return json({ error: subsErr.message }, 500);
+  if (subsErr) {
+    console.error('[send-reminders] subs query failed', subsErr.message);
+    return json({ error: 'internal_error' }, 500);
+  }
   if (!subs?.length) return json({ checked: 0, sent: 0 });
 
   const userIds = [...new Set(subs.map((s) => s.user_id))];
@@ -36,7 +41,10 @@ Deno.serve(async (req) => {
     .from('user_hydration_data')
     .select('user_id, data')
     .in('user_id', userIds);
-  if (dataErr) return json({ error: dataErr.message }, 500);
+  if (dataErr) {
+    console.error('[send-reminders] hydration query failed', dataErr.message);
+    return json({ error: 'internal_error' }, 500);
+  }
   const dataByUser = new Map((rows || []).map((r) => [r.user_id, r.data]));
 
   const now = new Date();
@@ -49,10 +57,11 @@ Deno.serve(async (req) => {
       const data = dataByUser.get(sub.user_id);
       if (!data || data.settings?.smartReminders === false) return;
 
-      const intervalMin = Math.max(60, Number(data.settings?.intervalMinutes) || 90);
+      const rawInterval = Number(data.settings?.intervalMinutes);
+      const intervalMin = Number.isFinite(rawInterval) ? Math.min(1440, Math.max(60, rawInterval)) : 90;
       const lastMs = sub.last_sent_at ? Date.parse(sub.last_sent_at) : 0;
       // 2 minuti di tolleranza: il cron gira ogni 10 e non deve "saltare" un giro.
-      if (now.getTime() - lastMs < (intervalMin - 2) * 60_000) return;
+      if (Number.isFinite(lastMs) && now.getTime() - lastMs < (intervalMin - 2) * 60_000) return;
 
       const pace = computePace(data, now, sub.timezone);
       if (pace.status !== 'behind') return;

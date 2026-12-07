@@ -12,8 +12,9 @@ import {
   sendTestPush,
   showLocalTestNotification
 } from '../push.js';
+import { MAX_BACKUP_BYTES } from '../storage.js';
 
-const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB guard against malformed oversized files
+const MAX_IMPORT_BYTES = MAX_BACKUP_BYTES; // 5 MB guard against malformed oversized files
 const GOAL_MIN = 1000;
 const GOAL_MAX = 4500;
 

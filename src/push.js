@@ -77,6 +77,10 @@ export async function getPushStatus() {
 
 async function saveSubscription(sub) {
   const supabase = await getSupabaseClient();
+  const { data: sessionData } = await supabase.auth.getSession();
+  if (!sessionData?.session?.user?.id) {
+    throw new Error('not authenticated');
+  }
   const json = sub.toJSON();
   const { error } = await supabase.rpc('upsert_push_subscription', {
     p_endpoint: json.endpoint,

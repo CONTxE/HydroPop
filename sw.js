@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hydropop-v32';
+const CACHE_NAME = 'hydropop-v33';
 const FONT_CACHE_NAME = 'hydropop-fonts-v1';
 const APP_SHELL_ASSETS = [
   './',
@@ -41,12 +41,14 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL_ASSETS))
+      .then((cache) =>
+        cache.addAll(APP_SHELL_ASSETS.map((asset) => new Request(asset, { cache: 'reload' })))
+      )
       .catch((err) => {
         console.error('[HydroPop SW] Precache APP_SHELL_ASSETS fallito:', err);
       })
+      .then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
@@ -162,7 +164,18 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = new URL(event.notification.data?.url || './', self.registration.scope).href;
+  let target = self.registration.scope;
+  try {
+    const candidate = new URL(event.notification.data?.url || './', self.registration.scope);
+    if (
+      candidate.origin === self.location.origin &&
+      (candidate.protocol === 'https:' || candidate.protocol === 'http:')
+    ) {
+      target = candidate.href;
+    }
+  } catch {
+    target = self.registration.scope;
+  }
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
