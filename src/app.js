@@ -34,7 +34,7 @@ import {
   renderTodayView,
   syncTodayView
 } from './views/today.js';
-import { renderHistoryView } from './views/history.js';
+import { INITIAL_HISTORY_DAYS_LIMIT, renderHistoryView } from './views/history.js';
 import { renderSettingsView, updateSettingsAccountSync } from './views/settings.js';
 
 const browserStorage = createBrowserStorageAdapter();
@@ -55,6 +55,7 @@ initLiquidPhysics();
 let currentTab = 'oggi';
 let selectedHistoryDayKey = store.todayKey();
 let historyWeekOffset = 0;
+let historyDaysLimit = INITIAL_HISTORY_DAYS_LIMIT;
 let deferredInstallPrompt = null;
 let lastAddTimestamp = 0;
 let pendingQuickRehydrate = null;
@@ -371,6 +372,7 @@ function openAuthFlow({ initialMode = 'login', onboardingPayload = null } = {}) 
         await cloudSync.signIn({ email, password });
         selectedHistoryDayKey = store.todayKey();
         historyWeekOffset = 0;
+        historyDaysLimit = INITIAL_HISTORY_DAYS_LIMIT;
         applyTheme(store.getState().settings?.theme || 'system');
         if (isOnboardingPending) {
           enterAppFromOnboarding();
@@ -390,6 +392,7 @@ function openAuthFlow({ initialMode = 'login', onboardingPayload = null } = {}) 
         });
         selectedHistoryDayKey = store.todayKey();
         historyWeekOffset = 0;
+        historyDaysLimit = INITIAL_HISTORY_DAYS_LIMIT;
         applyTheme(store.getState().settings?.theme || 'system');
         if (isOnboardingPending) {
           enterAppFromOnboarding();
@@ -470,6 +473,7 @@ function getSettingsAccountHandlers() {
             currentTab = 'oggi';
             selectedHistoryDayKey = store.todayKey();
             historyWeekOffset = 0;
+        historyDaysLimit = INITIAL_HISTORY_DAYS_LIMIT;
             pendingQuickRehydrate = null;
             applyTheme(store.getState().settings.theme);
             showOnboardingScreen();
@@ -489,6 +493,7 @@ function getSettingsAccountHandlers() {
             currentTab = 'oggi';
             selectedHistoryDayKey = store.todayKey();
             historyWeekOffset = 0;
+        historyDaysLimit = INITIAL_HISTORY_DAYS_LIMIT;
             pendingQuickRehydrate = null;
             applyTheme(store.getState().settings.theme);
             showOnboardingScreen();
@@ -507,6 +512,7 @@ function render() {
     renderTodayView(mainEl, store, getTodayHandlers());
   } else if (currentTab === 'storico') {
     renderHistoryView(mainEl, store, selectedHistoryDayKey, historyWeekOffset, {
+      historyDaysLimit,
       onNavigate: setTab,
       onSelectDay: (dayKey) => {
         selectedHistoryDayKey = dayKey;
@@ -514,6 +520,10 @@ function render() {
       },
       onChangeWeek: (nextOffset) => {
         historyWeekOffset = Math.max(0, nextOffset);
+        render();
+      },
+      onShowMoreHistory: () => {
+        historyDaysLimit += INITIAL_HISTORY_DAYS_LIMIT;
         render();
       },
       onLogDeleted: () => render()
@@ -563,6 +573,7 @@ function render() {
             store.reset();
             selectedHistoryDayKey = store.todayKey();
             historyWeekOffset = 0;
+        historyDaysLimit = INITIAL_HISTORY_DAYS_LIMIT;
             applyTheme(store.getState().settings.theme);
             render();
             showToast(t('toast.dataReset'));
@@ -571,6 +582,7 @@ function render() {
       onStateReplaced: () => {
         selectedHistoryDayKey = store.todayKey();
         historyWeekOffset = 0;
+        historyDaysLimit = INITIAL_HISTORY_DAYS_LIMIT;
         applyTheme(store.getState().settings.theme);
         render();
       }

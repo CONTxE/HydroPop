@@ -196,6 +196,7 @@ const it = {
   'history.atTime': 'Ore {time}',
   'history.deleteAria': 'Elimina {label}',
   'history.toastRemoved': 'Bevuta rimossa dal registro',
+  'history.showMore': 'Mostra altri',
 
   'onboarding.login': 'Accedi',
   'onboarding.title': 'Benvenuto in HydroPop',
@@ -677,6 +678,7 @@ const en = {
   'history.atTime': 'At {time}',
   'history.deleteAria': 'Delete {label}',
   'history.toastRemoved': 'Drink removed from log',
+  'history.showMore': 'Show more',
 
   'onboarding.login': 'Sign in',
   'onboarding.title': 'Welcome to HydroPop',
@@ -1157,6 +1159,7 @@ const es = {
   'history.atTime': '{time}',
   'history.deleteAria': 'Eliminar {label}',
   'history.toastRemoved': 'Bebida eliminada del registro',
+  'history.showMore': 'Mostrar más',
 
   'onboarding.login': 'Iniciar sesión',
   'onboarding.title': 'Bienvenido a HydroPop',
@@ -1637,6 +1640,7 @@ const pt = {
   'history.atTime': 'Às {time}',
   'history.deleteAria': 'Excluir {label}',
   'history.toastRemoved': 'Bebida removida do registro',
+  'history.showMore': 'Mostrar mais',
 
   'onboarding.login': 'Entrar',
   'onboarding.title': 'Bem-vindo ao HydroPop',
@@ -2117,6 +2121,7 @@ const fr = {
   'history.atTime': '{time}',
   'history.deleteAria': 'Supprimer {label}',
   'history.toastRemoved': 'Boisson supprimée du journal',
+  'history.showMore': 'Afficher plus',
 
   'onboarding.login': 'Connexion',
   'onboarding.title': 'Bienvenue sur HydroPop',
@@ -2594,6 +2599,7 @@ const zh = {
   'history.atTime': '{time}',
   'history.deleteAria': '删除 {label}',
   'history.toastRemoved': '已从记录中移除',
+  'history.showMore': '显示更多',
 
   'onboarding.login': '登录',
   'onboarding.title': '欢迎使用 HydroPop',

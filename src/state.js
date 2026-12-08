@@ -532,9 +532,15 @@ export function createHydrationStore({
     };
   }
 
-  function getDaysWindow(weekOffset = 0) {
+  function getDaysWindow(weekOffset = 0, { maxDays = null } = {}) {
     const rawOffset = Number(weekOffset);
-    const safeOffset = Number.isFinite(rawOffset) ? Math.min(520, Math.max(0, Math.floor(rawOffset))) : 0;
+    const hasMaxDays = Number.isFinite(Number(maxDays)) && Number(maxDays) > 0;
+    const maxWeekOffset = hasMaxDays
+      ? Math.min(520, Math.max(0, Math.floor((Math.floor(Number(maxDays)) - 1) / 7)))
+      : 520;
+    const safeOffset = Number.isFinite(rawOffset)
+      ? Math.min(maxWeekOffset, Math.max(0, Math.floor(rawOffset)))
+      : 0;
     const locale = getLocale();
     const today = clock.date();
     const tKey = dateKey(today);
@@ -568,7 +574,35 @@ export function createHydrationStore({
         ? t('history.last7Days')
         : `${days[0].dateLabel} – ${days[days.length - 1].dateLabel}`;
 
-    return { days, rangeLabel, weekOffset: safeOffset, isCurrentWeek: safeOffset === 0 };
+    return {
+      days,
+      rangeLabel,
+      weekOffset: safeOffset,
+      maxWeekOffset,
+      isCurrentWeek: safeOffset === 0
+    };
+  }
+
+  function hasSavedDaysOlderThan(daysLimit = 60) {
+    const safeLimit = Number.isFinite(Number(daysLimit)) ? Math.max(1, Math.floor(Number(daysLimit))) : 60;
+    const cutoff = clock.date();
+    cutoff.setDate(cutoff.getDate() - (safeLimit - 1));
+    const cutoffKey = dateKey(cutoff);
+    const logs = state.logs || {};
+    for (const key of Object.keys(logs)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) continue;
+      if (key >= cutoffKey) continue;
+      const entry = logs[key];
+      if (!entry) continue;
+      const hasSips = Array.isArray(entry.sips) && entry.sips.length > 0;
+      const hasTotal = typeof entry.totalMl === 'number' && entry.totalMl > 0;
+      const hasChecks =
+        (Array.isArray(entry.urineChecks) && entry.urineChecks.length > 0) || Boolean(entry.urineCheck);
+      if (hasSips || hasTotal || hasChecks) {
+        return true;
+      }
+    }
+    return false;
   }
 
   function calculateStreak() {
@@ -1002,6 +1036,7 @@ export function createHydrationStore({
     getAdaptiveGoalSuggestion,
     getProgressionStats,
     getDaysWindow,
+    hasSavedDaysOlderThan,
     calculateStreak,
     syncDayRollover,
     syncLevelUnlocks,

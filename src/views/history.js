@@ -4,11 +4,20 @@ import { getLocalizedUrineCheck } from '../state.js';
 import { escapeHtml, formatTime, formatVolume } from '../utils/format.js';
 import { showToast } from '../ui/toast.js';
 
-export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0, handlers) {
+export const INITIAL_HISTORY_DAYS_LIMIT = 60;
+
+export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0, handlers = {}) {
   const state = store.getState();
   const unit = state.settings.unit;
-  const win = store.getDaysWindow(weekOffset);
+  const daysLimit =
+    Number.isFinite(Number(handlers.historyDaysLimit)) && Number(handlers.historyDaysLimit) > 0
+      ? Math.floor(Number(handlers.historyDaysLimit))
+      : INITIAL_HISTORY_DAYS_LIMIT;
+  const win = store.getDaysWindow(weekOffset, { maxDays: daysLimit });
   const days = win.days;
+  const hasOlderSavedDays =
+    typeof store.hasSavedDaysOlderThan === 'function' ? store.hasSavedDaysOlderThan(daysLimit) : false;
+  const canGoPrevWeek = win.weekOffset < win.maxWeekOffset;
   const streak = store.calculateStreak();
   const prog = store.getProgressionStats();
 
@@ -95,7 +104,7 @@ export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0,
         </div>
 
         <div class="week-nav" role="group" aria-label="${escapeHtml(t('history.weekNavAria'))}">
-          <button type="button" class="week-nav__btn" id="btn-week-prev" aria-label="${escapeHtml(t('history.prevWeekAria'))}">
+          <button type="button" class="week-nav__btn" id="btn-week-prev" aria-label="${escapeHtml(t('history.prevWeekAria'))}" ${canGoPrevWeek ? '' : 'disabled'}>
             <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
           </button>
           <span class="week-nav__label">${escapeHtml(win.rangeLabel)}</span>
@@ -264,13 +273,30 @@ export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0,
           }
         </div>
       </section>
+      ${
+        hasOlderSavedDays
+          ? `
+            <div class="history-show-more-wrap">
+              <button type="button" class="btn-secondary history-show-more-btn" id="btn-history-show-more">
+                <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                <span>${escapeHtml(t('history.showMore'))}</span>
+              </button>
+            </div>
+          `
+          : ''
+      }
     </div>
   `;
 
   mainEl.querySelector('#btn-empty-go-today')?.addEventListener('click', () => handlers.onNavigate('oggi'));
-  mainEl.querySelector('#btn-week-prev')?.addEventListener('click', () => handlers.onChangeWeek(win.weekOffset + 1));
+  mainEl.querySelector('#btn-week-prev')?.addEventListener('click', () => {
+    if (canGoPrevWeek) handlers.onChangeWeek(win.weekOffset + 1);
+  });
   mainEl.querySelector('#btn-week-next')?.addEventListener('click', () => {
     if (win.weekOffset > 0) handlers.onChangeWeek(win.weekOffset - 1);
+  });
+  mainEl.querySelector('#btn-history-show-more')?.addEventListener('click', () => {
+    handlers.onShowMoreHistory?.();
   });
 
   mainEl.querySelectorAll('[data-day-key]').forEach((btn) => {
