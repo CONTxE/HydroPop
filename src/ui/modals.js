@@ -18,6 +18,28 @@ import { escapeHtml, formatVolume } from '../utils/format.js';
 
 let lastFocusedEl = null;
 let initialized = false;
+let lastPointerOrigin = null;
+
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.isPrimary) {
+        lastPointerOrigin = { x: e.clientX, y: e.clientY, ts: Date.now() };
+      }
+    },
+    { passive: true, capture: true }
+  );
+}
+
+function triggerShake(el) {
+  if (!el) return;
+  el.classList.remove('is-shaking');
+  void el.offsetWidth;
+  el.classList.add('is-shaking');
+  clearTimeout(el._shakeTimer);
+  el._shakeTimer = setTimeout(() => el.classList.remove('is-shaking'), 260);
+}
 
 function getModalElements() {
   return {
@@ -70,12 +92,27 @@ function ensureModalListeners() {
   document.addEventListener('keydown', handleModalKeydown);
 }
 
+function resolveOriginPoint(triggerEl) {
+  if (triggerEl && triggerEl.isConnected && triggerEl !== document.body) {
+    const rect = triggerEl.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }
+  }
+  if (lastPointerOrigin && Date.now() - lastPointerOrigin.ts < 1200) {
+    return { x: lastPointerOrigin.x, y: lastPointerOrigin.y };
+  }
+  return null;
+}
+
 export function openModal(html, onBind, { labelledBy = '' } = {}) {
   ensureModalListeners();
   const { backdrop, sheet } = getModalElements();
   if (!backdrop || !sheet) return;
 
   lastFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const originPoint = resolveOriginPoint(lastFocusedEl);
+
   sheet.innerHTML = html;
   if (labelledBy) {
     sheet.setAttribute('aria-labelledby', labelledBy);
@@ -85,6 +122,21 @@ export function openModal(html, onBind, { labelledBy = '' } = {}) {
 
   backdrop.hidden = false;
   document.body.classList.add('modal-open');
+
+  if (originPoint) {
+    const sheetRect = sheet.getBoundingClientRect();
+    if (sheetRect.width > 0 && sheetRect.height > 0) {
+      const ox = Math.max(0, Math.min(sheetRect.width, originPoint.x - sheetRect.left));
+      const oy = Math.max(0, Math.min(sheetRect.height, originPoint.y - sheetRect.top));
+      sheet.style.transformOrigin = `${ox.toFixed(1)}px ${oy.toFixed(1)}px`;
+    }
+  } else {
+    sheet.style.transformOrigin = '50% 100%';
+  }
+
+  sheet.classList.remove('is-opening');
+  void sheet.offsetWidth;
+  sheet.classList.add('is-opening');
 
   if (onBind) onBind(sheet);
 
@@ -100,6 +152,8 @@ export function closeModal() {
 
   backdrop.hidden = true;
   sheet.innerHTML = '';
+  sheet.classList.remove('is-opening');
+  sheet.style.transformOrigin = '';
   document.body.classList.remove('modal-open');
 
   if (lastFocusedEl && lastFocusedEl.isConnected) {
@@ -343,6 +397,7 @@ export function openCustomAmountModal(
           errorEl.textContent = t('modal.customErrRange', { min: minVal, max: maxVal, unit: unitLabel });
           errorEl.hidden = false;
           amountInput.setAttribute('aria-invalid', 'true');
+          triggerShake(amountInput);
           amountInput.focus();
           return;
         }
@@ -438,6 +493,7 @@ export function openProfileModal({ name }, { onSaveProfile }) {
           errorEl.textContent = t('modal.profileErrEmpty');
           errorEl.hidden = false;
           input.setAttribute('aria-invalid', 'true');
+          triggerShake(input);
           input.focus();
           return;
         }
@@ -508,6 +564,7 @@ export function openLifestyleModal({ weightKg, activity }, { onSaveLifestyle }) 
           errorEl.textContent = t('modal.lifestyleErrWeight');
           errorEl.hidden = false;
           weightInput.setAttribute('aria-invalid', 'true');
+          triggerShake(weightInput);
           weightInput.focus();
           return;
         }
@@ -992,14 +1049,20 @@ export function openAuthModal(
       if (!email || !email.includes('@')) {
         errorMsg = t('auth.errInvalidEmail');
         mount(sheet);
-        sheet.querySelector('#auth-email')?.focus();
+        const badEmail = sheet.querySelector('#auth-email');
+        badEmail?.setAttribute('aria-invalid', 'true');
+        badEmail?.focus();
+        triggerShake(badEmail);
         return;
       }
 
       if (mode !== 'reset' && password.length < 6) {
         errorMsg = t('auth.errShortPw');
         mount(sheet);
-        sheet.querySelector('#auth-password')?.focus();
+        const badPw = sheet.querySelector('#auth-password');
+        badPw?.setAttribute('aria-invalid', 'true');
+        badPw?.focus();
+        triggerShake(badPw);
         return;
       }
 
@@ -1025,6 +1088,7 @@ export function openAuthModal(
         busy = false;
         errorMsg = err?.message || t('auth.errGeneric');
         mount(sheet);
+        triggerShake(sheet.querySelector('#auth-password') || sheet.querySelector('#auth-email'));
       }
     });
   };
@@ -1087,13 +1151,17 @@ export function openPasswordRecoveryModal({ onUpdatePassword }) {
         if (v1.length < 6) {
           errEl.textContent = t('auth.errShortPw');
           errEl.hidden = false;
+          pw1?.setAttribute('aria-invalid', 'true');
           pw1?.focus();
+          triggerShake(pw1);
           return;
         }
         if (v1 !== v2) {
           errEl.textContent = t('recovery.errMismatch');
           errEl.hidden = false;
+          pw2?.setAttribute('aria-invalid', 'true');
           pw2?.focus();
+          triggerShake(pw2);
           return;
         }
         errEl.hidden = true;
@@ -1212,6 +1280,7 @@ export function openDeleteAccountModal({ email, isOnline }, { onConfirmDelete })
           }
           wordInput?.setAttribute('aria-invalid', 'true');
           wordInput?.focus();
+          triggerShake(wordInput);
           return;
         }
         if (submitBtn) {

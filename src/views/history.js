@@ -63,9 +63,10 @@ export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0,
   }
 
   const selectedDayCheck = selectedDay.urineCheck ? getLocalizedUrineCheck(selectedDay.urineCheck.level) : null;
+  const isSameView = Boolean(mainEl.querySelector('[data-view="storico"]'));
 
   mainEl.innerHTML = `
-    <div class="view-stack view-fade" data-view="storico">
+    <div class="view-stack${isSameView ? '' : ' view-fade'}" data-view="storico">
       <section class="section-stack">
         <div class="view-intro">
           <h2 class="headline-lg">${escapeHtml(t('history.title'))}</h2>

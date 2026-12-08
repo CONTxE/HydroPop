@@ -456,6 +456,7 @@ function getSettingsAccountHandlers() {
       } else if (res.error) {
         showToast(res.error, 'error');
       }
+      return res;
     },
     onOpenLogout: () => {
       const snap = cloudSync.getSnapshot();
