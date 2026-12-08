@@ -367,13 +367,41 @@ export function renderTodayView(mainEl, store, handlers) {
     </div>
   `;
 
+  const bindInstantTap = (el, onActivate) => {
+    if (!el) return;
+    let suppressNextClick = false;
+    let resetTimer = null;
+
+    el.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (el.disabled) return;
+      suppressNextClick = true;
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        suppressNextClick = false;
+      }, 700);
+      onActivate(e);
+    });
+
+    el.addEventListener('click', (e) => {
+      if (suppressNextClick) {
+        suppressNextClick = false;
+        clearTimeout(resetTimer);
+        return;
+      }
+      if (el.disabled) return;
+      onActivate(e);
+    });
+  };
+
   mainEl.querySelector('#btn-go-goal')?.addEventListener('click', () => handlers.onNavigate('impostazioni'));
   mainEl.querySelector('#btn-open-evolution')?.addEventListener('click', handlers.onOpenEvolution);
   mainEl.querySelector('#btn-xp-evolution')?.addEventListener('click', handlers.onOpenEvolution);
   mainEl.querySelector('#btn-urine-check')?.addEventListener('click', handlers.onOpenUrineCheck);
-  mainEl.querySelector('#btn-intensity-toggle')?.addEventListener('click', handlers.onToggleIntensity);
+  bindInstantTap(mainEl.querySelector('#btn-intensity-toggle'), handlers.onToggleIntensity);
   mainEl.querySelector('#btn-urine-prompt-no')?.addEventListener('click', handlers.onPromptSnooze);
-  mainEl.querySelector('#btn-urine-quick-add')?.addEventListener('click', handlers.onQuickRehydrate);
+  bindInstantTap(mainEl.querySelector('#btn-urine-quick-add'), handlers.onQuickRehydrate);
   mainEl.querySelector('#btn-urine-followup-close')?.addEventListener('click', handlers.onDismissFollowup);
 
   mainEl.querySelectorAll('[data-prompt-color]').forEach((btn) => {
@@ -402,7 +430,7 @@ export function renderTodayView(mainEl, store, handlers) {
 
   const bindQuickButtons = () => {
     mainEl.querySelectorAll('[data-add-ml]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      bindInstantTap(btn, () => {
         const ml = Number(btn.dataset.addMl);
         const label = formatLocalizedQuickSipLabel(store.getState().settings.selectedDrink, btn.dataset.addLabel);
 
@@ -418,7 +446,7 @@ export function renderTodayView(mainEl, store, handlers) {
   };
 
   mainEl.querySelectorAll('[data-drink-id]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    bindInstantTap(btn, () => {
       const nextDrink = store.setSelectedDrink(btn.dataset.drinkId);
       mainEl.querySelectorAll('[data-drink-id]').forEach((chip) => {
         const isSelected = chip.dataset.drinkId === nextDrink;
@@ -435,7 +463,7 @@ export function renderTodayView(mainEl, store, handlers) {
 
   bindQuickButtons();
 
-  mainEl.querySelector('#btn-undo-sip')?.addEventListener('click', handlers.onUndoSip);
+  bindInstantTap(mainEl.querySelector('#btn-undo-sip'), handlers.onUndoSip);
   mainEl.querySelector('#btn-custom-amount')?.addEventListener('click', handlers.onOpenCustomAmount);
 }
 

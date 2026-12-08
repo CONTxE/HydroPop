@@ -317,4 +317,36 @@ describe('HydroPop Deep Store', () => {
     // formatRelativeTime accetta clock esplicito
     assert.equal(formatRelativeTime(clock.now() - 125 * 60000, clock.now()), '2h 5m fa');
   });
+
+  it('limita la finestra History ai giorni richiesti e rileva giorni precedenti salvati', () => {
+    const today = new Date(2026, 10, 26, 12, 0, 0);
+    const oldDate = new Date(today);
+    oldDate.setDate(today.getDate() - 75);
+    const recentDate = new Date(today);
+    recentDate.setDate(today.getDate() - 10);
+
+    const payload = {
+      dailyGoal: 2500,
+      logs: {
+        [dateKey(recentDate)]: { totalMl: 1000, sips: [{ id: 'r1', amountMl: 1000, effectiveMl: 1000, drinkId: 'water', label: 'Acqua', timestamp: recentDate.getTime() }] }
+      }
+    };
+
+    const storage = createMemoryStorageAdapter({ [STORAGE_KEY]: JSON.stringify(payload) });
+    const clock = createFixedClock(today);
+    const store = createHydrationStore({ storage, clock });
+
+    assert.equal(store.hasSavedDaysOlderThan(60), false);
+    const clamped = store.getDaysWindow(20, { maxDays: 60 });
+    assert.equal(clamped.maxWeekOffset, 8);
+    assert.equal(clamped.weekOffset, 8);
+
+    // Aggiungendo un giorno salvato 75 giorni fa, hasSavedDaysOlderThan(60) diventa true
+    store.getState().logs[dateKey(oldDate)] = {
+      totalMl: 500,
+      sips: [{ id: 'o1', amountMl: 500, effectiveMl: 500, drinkId: 'water', label: 'Acqua', timestamp: oldDate.getTime() }]
+    };
+    assert.equal(store.hasSavedDaysOlderThan(60), true);
+    assert.equal(store.hasSavedDaysOlderThan(120), false);
+  });
 });

@@ -1,11 +1,17 @@
-const CACHE_NAME = 'hydropop-v33';
-const FONT_CACHE_NAME = 'hydropop-fonts-v1';
+const CACHE_NAME = 'hydropop-v35';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './manifest.webmanifest',
   './translations.js',
+  './fonts/figtree-latin-500-normal.woff2',
+  './fonts/figtree-latin-600-normal.woff2',
+  './fonts/figtree-latin-700-normal.woff2',
+  './fonts/figtree-latin-800-normal.woff2',
+  './fonts/fredoka-latin-600-normal.woff2',
+  './fonts/fredoka-latin-700-normal.woff2',
+  './fonts/material-symbols-outlined-latin-fill-normal.woff2',
   './src/i18n.js',
   './src/drinks.js',
   './src/storage.js',
@@ -52,7 +58,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  const keep = new Set([CACHE_NAME, FONT_CACHE_NAME]);
+  const keep = new Set([CACHE_NAME]);
   event.waitUntil(
     caches
       .keys()
@@ -61,43 +67,22 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-function isStaticIconRequest(pathname) {
-  return pathname.includes('/icons/') || /\.(png|svg|ico|webp)$/i.test(pathname);
-}
-
-function isGoogleFontsOrigin(origin) {
-  return origin === 'https://fonts.googleapis.com' || origin === 'https://fonts.gstatic.com';
+function isStaticAssetRequest(pathname) {
+  return (
+    pathname.includes('/icons/') ||
+    pathname.includes('/fonts/') ||
+    /\.(png|svg|ico|webp|woff2)$/i.test(pathname)
+  );
 }
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
-
-  // Google Fonts & Material Symbols: cache-first with background refresh for reliable offline icons/fonts
-  if (isGoogleFontsOrigin(url.origin)) {
-    event.respondWith(
-      caches.open(FONT_CACHE_NAME).then((cache) =>
-        cache.match(event.request).then((cached) => {
-          const networkFetch = fetch(event.request)
-            .then((response) => {
-              if (response && (response.ok || response.type === 'opaque')) {
-                cache.put(event.request, response.clone());
-              }
-              return response;
-            })
-            .catch(() => cached);
-          return cached || networkFetch;
-        })
-      )
-    );
-    return;
-  }
-
   if (url.origin !== self.location.origin) return;
 
-  // Icons: cache-first with background refresh
-  if (isStaticIconRequest(url.pathname)) {
+  // Icons & local fonts: cache-first with background refresh
+  if (isStaticAssetRequest(url.pathname)) {
     event.respondWith(
       caches.match(event.request).then((cached) => {
         const networkFetch = fetch(event.request)

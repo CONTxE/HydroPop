@@ -18,6 +18,13 @@ const MAX_IMPORT_BYTES = MAX_BACKUP_BYTES; // 5 MB guard against malformed overs
 const GOAL_MIN = 1000;
 const GOAL_MAX = 4500;
 
+let syncSuccessUntil = 0;
+let syncSuccessTimer = null;
+
+function isSyncSuccessActive() {
+  return Date.now() < syncSuccessUntil;
+}
+
 function renderAccountSyncSection(sync) {
   if (!sync || !sync.hasSessionHint) {
     return `
@@ -37,6 +44,16 @@ function renderAccountSyncSection(sync) {
           <button type="button" class="btn-primary btn-full" id="btn-account-auth">
             ${escapeHtml(t('settings.guestBtn'))}
           </button>
+          <button
+            type="button"
+            class="btn-secondary btn-full is-muted-disabled"
+            id="btn-account-sync"
+            aria-disabled="true"
+            data-sync-disabled-reason="guest"
+          >
+            ${escapeHtml(t('settings.syncNowBtn'))}
+          </button>
+          <p class="sync-why-hint" id="sync-why-hint" role="status" hidden></p>
         </div>
       </section>
     `;
@@ -60,6 +77,25 @@ function renderAccountSyncSection(sync) {
       : sync.status === 'offline'
         ? t('settings.offlineSyncHint')
         : lastSyncedLabel;
+  const isOffline = sync.status === 'offline' || sync.isOnline === false;
+  const isSyncing = sync.status === 'syncing';
+  const showSuccess = !isSyncing && !isOffline && isSyncSuccessActive();
+
+  const syncBtnClass = [
+    'btn-secondary',
+    'action-feedback-btn',
+    isSyncing ? 'is-loading' : '',
+    showSuccess ? 'is-success' : '',
+    isOffline ? 'is-muted-disabled' : ''
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const syncBtnInner = isSyncing
+    ? `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(t('settings.syncingBtn'))}</span>`
+    : showSuccess
+      ? `<span class="material-symbols-outlined icon-filled" aria-hidden="true">check_circle</span><span>${escapeHtml(t('settings.syncedBtn'))}</span>`
+      : `<span>${escapeHtml(t('settings.syncNowBtn'))}</span>`;
 
   return `
     <section class="settings-section">
@@ -80,16 +116,18 @@ function renderAccountSyncSection(sync) {
         <div class="account-actions-row">
           <button
             type="button"
-            class="btn-secondary"
+            class="${syncBtnClass}"
             id="btn-account-sync"
-            ${sync.status === 'syncing' ? 'disabled' : ''}
+            ${isSyncing ? 'disabled' : ''}
+            ${isOffline ? 'aria-disabled="true" data-sync-disabled-reason="offline"' : ''}
           >
-            ${escapeHtml(sync.status === 'syncing' ? t('settings.syncingBtn') : t('settings.syncNowBtn'))}
+            ${syncBtnInner}
           </button>
           <button type="button" class="btn-secondary" id="btn-account-logout">
             ${escapeHtml(t('settings.logoutBtn'))}
           </button>
         </div>
+        <p class="sync-why-hint" id="sync-why-hint" role="status" hidden></p>
 
         <button type="button" class="callout-row callout-row--subtle" id="btn-account-delete">
           <div class="callout-row__left">
@@ -110,7 +148,53 @@ function renderAccountSyncSection(sync) {
 
 function bindAccountSyncActions(container, handlers) {
   container.querySelector('#btn-account-auth')?.addEventListener('click', () => handlers.onOpenAuth?.('login'));
-  container.querySelector('#btn-account-sync')?.addEventListener('click', () => handlers.onManualSync?.());
+  container.querySelector('#btn-account-sync')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const reason = btn.dataset.syncDisabledReason;
+    if (reason) {
+      const hintEl = container.querySelector('#sync-why-hint');
+      if (hintEl) {
+        hintEl.textContent =
+          reason === 'guest' ? t('settings.syncWhyGuest') : t('settings.syncWhyOffline');
+        hintEl.hidden = false;
+        hintEl.classList.remove('is-visible');
+        void hintEl.offsetWidth;
+        hintEl.classList.add('is-visible');
+      }
+      return;
+    }
+
+    btn.disabled = true;
+    btn.classList.add('is-loading');
+    btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(t('settings.syncingBtn'))}</span>`;
+
+    const res = await handlers.onManualSync?.();
+    if (res?.ok) {
+      syncSuccessUntil = Date.now() + 1500;
+      clearTimeout(syncSuccessTimer);
+      const slot = document.getElementById('settings-account-sync-slot');
+      const liveBtn = slot?.querySelector('#btn-account-sync');
+      if (liveBtn) {
+        liveBtn.disabled = false;
+        liveBtn.classList.remove('is-loading');
+        liveBtn.classList.add('is-success');
+        liveBtn.innerHTML = `<span class="material-symbols-outlined icon-filled" aria-hidden="true">check_circle</span><span>${escapeHtml(t('settings.syncedBtn'))}</span>`;
+      }
+      syncSuccessTimer = setTimeout(() => {
+        syncSuccessUntil = 0;
+        const currentSlot = document.getElementById('settings-account-sync-slot');
+        const currentBtn = currentSlot?.querySelector('#btn-account-sync');
+        if (currentBtn && !currentBtn.classList.contains('is-loading') && !currentBtn.dataset.syncDisabledReason) {
+          currentBtn.classList.remove('is-success');
+          currentBtn.innerHTML = `<span>${escapeHtml(t('settings.syncNowBtn'))}</span>`;
+        }
+      }, 1500);
+    } else if (btn.isConnected && !btn.dataset.syncDisabledReason) {
+      btn.disabled = false;
+      btn.classList.remove('is-loading');
+      btn.innerHTML = `<span>${escapeHtml(t('settings.syncNowBtn'))}</span>`;
+    }
+  });
   container.querySelector('#btn-account-logout')?.addEventListener('click', () => handlers.onOpenLogout?.());
   container.querySelector('#btn-account-delete')?.addEventListener('click', () => handlers.onOpenDeleteAccount?.());
 }
@@ -680,18 +764,49 @@ export function renderSettingsView(mainEl, store, handlers) {
     showToast(updated.soundEnabled ? t('toast.soundsOn') : t('toast.soundsOff'));
   });
 
-  mainEl.querySelector('#btn-export-backup')?.addEventListener('click', () => {
-    const json = store.exportBackupJson();
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `hydropop-backup-${store.todayKey()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    showToast(t('toast.backupExported'));
+  mainEl.querySelector('#btn-export-backup')?.addEventListener('click', (e) => {
+    const btn = e.currentTarget;
+    if (btn.dataset.exportBusy === '1') return;
+    btn.dataset.exportBusy = '1';
+
+    const badgeEl = btn.querySelector('.callout-badge');
+    const titleEl = btn.querySelector('.callout-row__title');
+    const origBadgeHtml = badgeEl?.innerHTML || '';
+    const origTitle = titleEl?.textContent || t('settings.exportTitle');
+
+    btn.classList.remove('is-success');
+    btn.classList.add('is-loading');
+    if (badgeEl) badgeEl.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span>';
+    if (titleEl) titleEl.textContent = t('settings.exportingBtn');
+
+    clearTimeout(btn._exportTimer);
+    btn._exportTimer = setTimeout(() => {
+      const json = store.exportBackupJson();
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `hydropop-backup-${store.todayKey()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(t('toast.backupExported'));
+
+      btn.classList.remove('is-loading');
+      btn.classList.add('is-success');
+      if (badgeEl) {
+        badgeEl.innerHTML = '<span class="material-symbols-outlined icon-filled" aria-hidden="true">check_circle</span>';
+      }
+      if (titleEl) titleEl.textContent = t('settings.exportedBtn');
+
+      btn._exportTimer = setTimeout(() => {
+        btn.classList.remove('is-success');
+        if (badgeEl) badgeEl.innerHTML = origBadgeHtml;
+        if (titleEl) titleEl.textContent = origTitle;
+        delete btn.dataset.exportBusy;
+      }, 1500);
+    }, 180);
   });
 
   const fileInput = mainEl.querySelector('#input-import-file');

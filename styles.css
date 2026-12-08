@@ -1,3 +1,60 @@
+/* Local Self-Hosted Fonts */
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./fonts/figtree-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./fonts/figtree-latin-600-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/figtree-latin-700-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('./fonts/figtree-latin-800-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./fonts/fredoka-latin-600-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/fredoka-latin-700-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url('./fonts/material-symbols-outlined-latin-fill-normal.woff2') format('woff2');
+}
+
 :root {
   /* Palette — Mineral Water & Fresh Mint */
   --surface: #f4f8fb;
@@ -76,6 +133,7 @@
   /* Motion */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   --app-max-w: 440px;
   --nav-height: 64px;
@@ -154,7 +212,19 @@ button {
 }
 
 .material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: 500;
+  font-style: normal;
   font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+  display: inline-block;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-feature-settings: 'liga';
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
   user-select: none;
   line-height: 1;
   font-size: 20px;
@@ -1016,7 +1086,7 @@ button {
   border-top-color: rgba(255, 255, 255, 0.96);
   box-shadow: 0 8px 20px rgba(10, 48, 60, 0.07), inset 0 1.5px 0 rgba(255, 255, 255, 0.88);
   text-align: center;
-  transition: transform 0.18s var(--ease-out), box-shadow 0.18s ease, background 0.16s ease;
+  transition: transform 0.22s var(--ease-bounce), box-shadow 0.18s ease, background 0.16s ease;
 }
 
 .quick-btn--glass .quick-btn__surface {
@@ -1042,16 +1112,18 @@ button {
 }
 
 .quick-btn:active .quick-btn__surface {
-  transform: scale(0.94);
+  transform: scale(0.93);
+  transition-duration: 0.08s;
+  transition-timing-function: ease-out;
 }
 
 .quick-btn.is-tapped .quick-btn__surface {
-  animation: quickConfirm 0.26s var(--ease-fluid);
+  animation: quickConfirm 0.22s var(--ease-bounce);
 }
 
 @keyframes quickConfirm {
-  0% { transform: scale(0.94); }
-  55% { transform: scale(1.02); }
+  0% { transform: scale(0.93); }
+  55% { transform: scale(1.03); }
   100% { transform: scale(1); }
 }
 
@@ -1495,6 +1567,21 @@ button {
   gap: var(--space-2);
 }
 
+.history-show-more-wrap {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--space-1);
+}
+
+.history-show-more-btn {
+  width: 100%;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
 .log-item {
   display: flex;
   align-items: center;
@@ -1890,7 +1977,11 @@ button {
   border-radius: var(--radius-full);
   background: var(--surface-card);
   box-shadow: 0 2px 6px rgba(10, 30, 46, 0.16);
-  transition: transform 0.2s var(--ease-out);
+  transition: transform 0.22s var(--ease-bounce), width 0.14s ease-out;
+}
+
+.switch:active .switch-track::after {
+  width: 28px;
 }
 
 .switch input:checked + .switch-track {
@@ -1899,6 +1990,11 @@ button {
 
 .switch input:checked + .switch-track::after {
   transform: translateX(24px);
+}
+
+.switch:active input:checked + .switch-track::after {
+  transform: translateX(20px);
+  width: 28px;
 }
 
 .switch input:focus-visible + .switch-track {
@@ -2231,17 +2327,21 @@ button {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  animation: sheetUp 0.24s var(--ease-out);
+  animation: sheetPop 0.22s var(--ease-bounce);
 }
 
-@keyframes sheetUp {
+.modal-sheet.is-opening {
+  animation: sheetPop 0.22s var(--ease-bounce);
+}
+
+@keyframes sheetPop {
   from {
     opacity: 0;
-    transform: translateY(18px);
+    transform: scale(0.92) translateY(10px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: scale(1) translateY(0);
   }
 }
 
@@ -3728,4 +3828,224 @@ body.is-onboarding .bottom-nav-wrap {
   flex: 1 1 auto;
   width: auto;
   white-space: nowrap;
+}
+
+/* ==================== TACTILE MICRO-INTERACTIONS ==================== */
+
+/* Squash & stretch with elastic bounce-back on interactive cards & action pills */
+.mascot-card:not(.is-locked),
+.xp-card:not(.xp-card--static),
+.callout-row:not(.callout-row--static),
+.pill-action,
+.liquid-check-pill,
+.liquid-intensity-pill,
+.drink-chip:not(.drink-chip--info),
+.bar-col {
+  transition: transform 0.22s var(--ease-bounce), box-shadow 0.18s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.mascot-card:not(.is-locked):active,
+.xp-card:not(.xp-card--static):active,
+.callout-row:not(.callout-row--static):active,
+.pill-action:not(:disabled):active,
+.liquid-check-pill:active,
+.liquid-intensity-pill:active,
+.drink-chip:not(.drink-chip--info):active,
+.bar-col:active {
+  transform: scale(0.93);
+  transition-duration: 0.08s;
+  transition-timing-function: ease-out;
+}
+
+/* Staggering on tab entrance for History & Settings (25ms step, max 150ms) */
+@keyframes staggerEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes barGrowIn {
+  from {
+    opacity: 0;
+    transform: scaleY(0.15);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+[data-view="storico"].view-fade > *,
+[data-view="impostazioni"].view-fade > * {
+  animation: staggerEnter 0.22s var(--ease-out) both;
+}
+
+[data-view="storico"].view-fade > :nth-child(1),
+[data-view="impostazioni"].view-fade > :nth-child(1) { animation-delay: 0ms; }
+[data-view="storico"].view-fade > :nth-child(2),
+[data-view="impostazioni"].view-fade > :nth-child(2) { animation-delay: 25ms; }
+[data-view="storico"].view-fade > :nth-child(3),
+[data-view="impostazioni"].view-fade > :nth-child(3) { animation-delay: 50ms; }
+[data-view="storico"].view-fade > :nth-child(4),
+[data-view="impostazioni"].view-fade > :nth-child(4) { animation-delay: 75ms; }
+[data-view="storico"].view-fade > :nth-child(5),
+[data-view="impostazioni"].view-fade > :nth-child(5) { animation-delay: 100ms; }
+[data-view="storico"].view-fade > :nth-child(6),
+[data-view="impostazioni"].view-fade > :nth-child(6) { animation-delay: 125ms; }
+[data-view="storico"].view-fade > :nth-child(n + 7),
+[data-view="impostazioni"].view-fade > :nth-child(n + 7) { animation-delay: 150ms; }
+
+[data-view="storico"].view-fade .summary-card,
+[data-view="storico"].view-fade .log-item {
+  animation: staggerEnter 0.22s var(--ease-out) both;
+}
+
+[data-view="storico"].view-fade .summary-card:nth-child(1),
+[data-view="storico"].view-fade .log-item:nth-child(1) { animation-delay: 25ms; }
+[data-view="storico"].view-fade .summary-card:nth-child(2),
+[data-view="storico"].view-fade .log-item:nth-child(2) { animation-delay: 50ms; }
+[data-view="storico"].view-fade .summary-card:nth-child(3),
+[data-view="storico"].view-fade .log-item:nth-child(3) { animation-delay: 75ms; }
+[data-view="storico"].view-fade .log-item:nth-child(4) { animation-delay: 100ms; }
+[data-view="storico"].view-fade .log-item:nth-child(5) { animation-delay: 125ms; }
+[data-view="storico"].view-fade .log-item:nth-child(n + 6) { animation-delay: 150ms; }
+
+[data-view="storico"].view-fade .bar-col .bar-capsule {
+  transform-origin: bottom center;
+  animation: barGrowIn 0.22s var(--ease-bounce) both;
+}
+
+[data-view="storico"].view-fade .bar-col:nth-of-type(1) .bar-capsule { animation-delay: 0ms; }
+[data-view="storico"].view-fade .bar-col:nth-of-type(2) .bar-capsule { animation-delay: 25ms; }
+[data-view="storico"].view-fade .bar-col:nth-of-type(3) .bar-capsule { animation-delay: 50ms; }
+[data-view="storico"].view-fade .bar-col:nth-of-type(4) .bar-capsule { animation-delay: 75ms; }
+[data-view="storico"].view-fade .bar-col:nth-of-type(5) .bar-capsule { animation-delay: 100ms; }
+[data-view="storico"].view-fade .bar-col:nth-of-type(6) .bar-capsule { animation-delay: 125ms; }
+[data-view="storico"].view-fade .bar-col:nth-of-type(7) .bar-capsule { animation-delay: 150ms; }
+
+/* Action button states: Spinner -> Green Check, Says Why Gray */
+.action-feedback-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+@keyframes btnSpin {
+  to { transform: rotate(360deg); }
+}
+
+.btn-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-top-color: currentColor;
+  display: inline-block;
+  flex-shrink: 0;
+  animation: btnSpin 0.65s linear infinite;
+}
+
+.action-feedback-btn.is-success {
+  background: #e3f9ec;
+  color: #0b6e40;
+  border-color: rgba(11, 110, 64, 0.25);
+}
+
+:root[data-theme="dark"] .action-feedback-btn.is-success {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border-color: rgba(110, 231, 183, 0.3);
+}
+
+.callout-row.is-success .callout-badge {
+  background: #e3f9ec;
+  color: #0b6e40;
+}
+
+.callout-row.is-success .callout-row__title {
+  color: #0b6e40;
+}
+
+:root[data-theme="dark"] .callout-row.is-success .callout-badge {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+
+:root[data-theme="dark"] .callout-row.is-success .callout-row__title {
+  color: #6ee7b7;
+}
+
+.is-muted-disabled {
+  opacity: 0.56;
+  cursor: pointer;
+}
+
+.sync-why-hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--ink-muted);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-tonal);
+}
+
+.sync-why-hint.is-visible {
+  animation: staggerEnter 0.18s var(--ease-out) both;
+}
+
+/* Input error horizontal shake */
+@keyframes inputShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-3px); }
+}
+
+.is-shaking {
+  animation: inputShake 0.22s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-btn__surface,
+  .mascot-card:not(.is-locked),
+  .xp-card:not(.xp-card--static),
+  .callout-row:not(.callout-row--static),
+  .pill-action,
+  .liquid-check-pill,
+  .liquid-intensity-pill,
+  .drink-chip:not(.drink-chip--info),
+  .bar-col,
+  .switch-track::after {
+    transition-duration: 0.01ms !important;
+  }
+
+  .quick-btn:active .quick-btn__surface,
+  .mascot-card:not(.is-locked):active,
+  .xp-card:not(.xp-card--static):active,
+  .callout-row:not(.callout-row--static):active,
+  .pill-action:not(:disabled):active,
+  .liquid-check-pill:active,
+  .liquid-intensity-pill:active,
+  .drink-chip:not(.drink-chip--info):active,
+  .bar-col:active {
+    transform: none;
+  }
+
+  .modal-sheet.is-opening,
+  [data-view="storico"].view-fade > *,
+  [data-view="impostazioni"].view-fade > *,
+  [data-view="storico"].view-fade .summary-card,
+  [data-view="storico"].view-fade .log-item,
+  [data-view="storico"].view-fade .bar-col .bar-capsule,
+  .sync-why-hint.is-visible,
+  .is-shaking {
+    animation: none !important;
+  }
 }
