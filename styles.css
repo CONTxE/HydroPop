@@ -4012,6 +4012,354 @@ body.is-onboarding .bottom-nav-wrap {
   animation: inputShake 0.22s ease-in-out;
 }
 
+/* ==================== SMOKED OPTICAL GLASS MICRO-INTERACTIONS ==================== */
+
+/* 1. Elastic Theme Pill Switch (Settings) */
+.theme-switch-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.theme-pill-switch {
+  padding: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+}
+
+.theme-pill-switch__track {
+  position: relative;
+  width: 68px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.72), rgba(215, 236, 244, 0.6));
+  border: 1px solid rgba(10, 30, 46, 0.12);
+  box-shadow: inset 0 1px 3px rgba(10, 30, 46, 0.1), 0 4px 12px rgba(10, 30, 46, 0.06);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: background 0.24s ease, border-color 0.24s ease;
+}
+
+.theme-pill-switch.is-dark .theme-pill-switch__track {
+  background: linear-gradient(145deg, rgba(16, 36, 52, 0.88), rgba(8, 20, 32, 0.92));
+  border-color: rgba(116, 247, 228, 0.24);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.45), 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+.theme-pill-switch__icon {
+  font-size: 16px;
+  opacity: 0.42;
+  transition: opacity 0.2s ease, transform 0.24s var(--ease-bounce);
+}
+
+.theme-pill-switch__icon--sun {
+  color: #d97706;
+}
+
+.theme-pill-switch__icon--moon {
+  color: #74f7e4;
+}
+
+.theme-pill-switch__thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  display: grid;
+  place-items: center;
+  background: linear-gradient(155deg, #ffffff, #e9f6fa);
+  color: #d97706;
+  box-shadow: 0 3px 10px rgba(10, 30, 46, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transform-origin: center;
+  transition: transform 0.26s var(--ease-bounce), background 0.22s ease, color 0.22s ease;
+}
+
+.theme-pill-switch__thumb .material-symbols-outlined {
+  font-size: 17px;
+  transition: transform 0.26s var(--ease-bounce);
+}
+
+.theme-pill-switch.is-dark .theme-pill-switch__thumb {
+  transform: translateX(32px);
+  background: linear-gradient(155deg, #163246, #0d2030);
+  color: #74f7e4;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.theme-pill-switch.is-switching .theme-pill-switch__thumb {
+  animation: themeThumbStretch 0.26s var(--ease-bounce);
+}
+
+.theme-pill-switch.is-switching .theme-pill-switch__thumb .material-symbols-outlined {
+  animation: themeIconSpin 0.26s var(--ease-bounce);
+}
+
+@keyframes themeThumbStretch {
+  0% { transform: translateX(0) scaleX(1); }
+  40% { transform: translateX(16px) scaleX(1.26) scaleY(0.92); }
+  100% { transform: translateX(0) scaleX(1); }
+}
+
+.theme-pill-switch.is-dark.is-switching .theme-pill-switch__thumb {
+  animation: themeThumbStretchDark 0.26s var(--ease-bounce);
+}
+
+@keyframes themeThumbStretchDark {
+  0% { transform: translateX(0) scaleX(1); }
+  40% { transform: translateX(16px) scaleX(1.26) scaleY(0.92); }
+  100% { transform: translateX(32px) scaleX(1); }
+}
+
+@keyframes themeIconSpin {
+  0% { transform: rotate(-90deg) scale(0.8); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+.theme-auto-chip {
+  min-height: 32px;
+  padding: 0 0.6rem;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  background: var(--surface-tonal);
+  border: 1px solid var(--border-subtle);
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.2s var(--ease-bounce);
+}
+
+.theme-auto-chip:active {
+  transform: scale(0.93);
+}
+
+.theme-auto-chip.is-active {
+  background: var(--primary-mint-soft);
+  color: var(--on-primary-mint);
+  border-color: rgba(0, 105, 92, 0.22);
+}
+
+:root[data-theme="dark"] .theme-auto-chip.is-active {
+  background: rgba(42, 209, 188, 0.18);
+  color: #74f7e4;
+  border-color: rgba(116, 247, 228, 0.28);
+}
+
+/* 2. Directional ml Stepper (Custom Amount Modal) */
+.ml-stepper-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  transition: transform 0.22s var(--ease-bounce);
+}
+
+.ml-stepper-wrap.is-nudge-left {
+  animation: mlNudgeLeft 0.22s var(--ease-bounce);
+}
+
+.ml-stepper-wrap.is-nudge-right {
+  animation: mlNudgeRight 0.22s var(--ease-bounce);
+}
+
+@keyframes mlNudgeLeft {
+  0% { transform: translateX(0); }
+  35% { transform: translateX(-4px); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes mlNudgeRight {
+  0% { transform: translateX(0); }
+  35% { transform: translateX(4px); }
+  100% { transform: translateX(0); }
+}
+
+.ml-stepper-btn {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
+  display: grid;
+  place-items: center;
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--glass-shadow-sm);
+  color: var(--primary);
+  transition: transform 0.2s var(--ease-bounce), background 0.16s ease;
+}
+
+.ml-stepper-btn:active {
+  transform: scale(0.91);
+}
+
+.ml-stepper-field {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ml-stepper-input {
+  width: 100%;
+  text-align: center;
+  font-weight: 700;
+}
+
+.ml-stepper-delta-host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: visible;
+}
+
+.ml-stepper-delta {
+  position: absolute;
+  top: -6px;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--primary-mint-soft);
+  color: var(--on-primary-mint);
+  box-shadow: 0 4px 10px rgba(0, 105, 92, 0.16);
+  animation: mlDeltaFloat 0.4s var(--ease-out) forwards;
+}
+
+.ml-stepper-delta.is-neg {
+  background: var(--secondary-soft);
+  color: var(--on-secondary-soft);
+}
+
+@keyframes mlDeltaFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.85);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.95);
+  }
+}
+
+/* 3. Hold to Delete (1.2s progressive red fill + elastic snap-back) */
+.hold-danger-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.hold-danger-fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgba(180, 35, 24, 0.18), rgba(180, 35, 24, 0.34));
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 0.24s var(--ease-bounce);
+  pointer-events: none;
+}
+
+:root[data-theme="dark"] .hold-danger-fill {
+  background: linear-gradient(90deg, rgba(240, 68, 56, 0.24), rgba(240, 68, 56, 0.42));
+}
+
+.hold-danger-btn.is-holding .hold-danger-fill {
+  transform: scaleX(1);
+  transition: transform 1.2s linear;
+}
+
+.hold-danger-btn.is-holding {
+  border-color: rgba(180, 35, 24, 0.45);
+}
+
+/* 4. Liquid Copy on Export JSON (fluid green sweep to ✓ Copied for 1.5s) */
+.liquid-copy-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition: border-color 0.24s ease, transform 0.22s var(--ease-bounce);
+}
+
+.liquid-copy-fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(120deg, rgba(16, 185, 129, 0.16), rgba(42, 209, 188, 0.24));
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  transition: transform 0.26s var(--ease-out), opacity 0.22s ease;
+  pointer-events: none;
+}
+
+.liquid-copy-btn.is-copied .liquid-copy-fill {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+.liquid-copy-btn.is-copied {
+  border-color: rgba(11, 110, 64, 0.32);
+}
+
+.liquid-copy-btn.is-copied .callout-badge {
+  background: #d1fae5;
+  color: #0b6e40;
+  transform: scale(1.06);
+  transition: transform 0.24s var(--ease-bounce), background 0.2s ease, color 0.2s ease;
+}
+
+.liquid-copy-btn.is-copied .callout-row__title {
+  color: #0b6e40;
+}
+
+:root[data-theme="dark"] .liquid-copy-btn.is-copied .callout-badge {
+  background: rgba(16, 185, 129, 0.24);
+  color: #6ee7b7;
+}
+
+:root[data-theme="dark"] .liquid-copy-btn.is-copied .callout-row__title {
+  color: #6ee7b7;
+}
+
+/* 5. Unified elastic squash & stretch on remaining standard buttons */
+.btn-primary,
+.btn-secondary,
+.btn-danger,
+.nav-item,
+.stepper-btn,
+.segmented__btn,
+.goal-pill,
+.hero-level-pill,
+.avatar-btn,
+.icon-circle-btn {
+  transition: transform 0.22s var(--ease-bounce), background 0.16s ease, color 0.16s ease, box-shadow 0.18s ease;
+}
+
+.btn-primary:not(:disabled):active,
+.btn-secondary:not(:disabled):active,
+.btn-danger:not(:disabled):active,
+.nav-item:active,
+.stepper-btn:not(:disabled):active,
+.segmented__btn:active,
+.goal-pill:active,
+.hero-level-pill:active,
+.avatar-btn:active,
+.icon-circle-btn:not(:disabled):active {
+  transform: scale(0.93);
+  transition-duration: 0.08s;
+  transition-timing-function: ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .quick-btn__surface,
   .mascot-card:not(.is-locked),
@@ -4022,7 +4370,22 @@ body.is-onboarding .bottom-nav-wrap {
   .liquid-intensity-pill,
   .drink-chip:not(.drink-chip--info),
   .bar-col,
-  .switch-track::after {
+  .switch-track::after,
+  .theme-pill-switch__thumb,
+  .theme-pill-switch__thumb .material-symbols-outlined,
+  .ml-stepper-wrap,
+  .ml-stepper-btn,
+  .liquid-copy-fill,
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger,
+  .nav-item,
+  .stepper-btn,
+  .segmented__btn,
+  .goal-pill,
+  .hero-level-pill,
+  .avatar-btn,
+  .icon-circle-btn {
     transition-duration: 0.01ms !important;
   }
 
@@ -4034,7 +4397,19 @@ body.is-onboarding .bottom-nav-wrap {
   .liquid-check-pill:active,
   .liquid-intensity-pill:active,
   .drink-chip:not(.drink-chip--info):active,
-  .bar-col:active {
+  .bar-col:active,
+  .ml-stepper-btn:active,
+  .theme-auto-chip:active,
+  .btn-primary:not(:disabled):active,
+  .btn-secondary:not(:disabled):active,
+  .btn-danger:not(:disabled):active,
+  .nav-item:active,
+  .stepper-btn:not(:disabled):active,
+  .segmented__btn:active,
+  .goal-pill:active,
+  .hero-level-pill:active,
+  .avatar-btn:active,
+  .icon-circle-btn:not(:disabled):active {
     transform: none;
   }
 
@@ -4045,7 +4420,11 @@ body.is-onboarding .bottom-nav-wrap {
   [data-view="storico"].view-fade .log-item,
   [data-view="storico"].view-fade .bar-col .bar-capsule,
   .sync-why-hint.is-visible,
-  .is-shaking {
+  .is-shaking,
+  .theme-pill-switch.is-switching .theme-pill-switch__thumb,
+  .theme-pill-switch.is-switching .theme-pill-switch__thumb .material-symbols-outlined,
+  .ml-stepper-wrap.is-nudge-left,
+  .ml-stepper-wrap.is-nudge-right {
     animation: none !important;
   }
 }

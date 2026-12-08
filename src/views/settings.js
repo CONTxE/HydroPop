@@ -129,14 +129,15 @@ function renderAccountSyncSection(sync) {
         </div>
         <p class="sync-why-hint" id="sync-why-hint" role="status" hidden></p>
 
-        <button type="button" class="callout-row callout-row--subtle" id="btn-account-delete">
+        <button type="button" class="callout-row callout-row--subtle hold-danger-btn" id="btn-account-delete">
+          <span class="hold-danger-fill" aria-hidden="true"></span>
           <div class="callout-row__left">
             <div class="callout-badge callout-badge--danger" aria-hidden="true">
               <span class="material-symbols-outlined">delete_forever</span>
             </div>
             <div class="callout-row__text">
               <div class="callout-row__title">${escapeHtml(t('settings.deleteAccountTitle'))}</div>
-              <div class="muted-sm">${escapeHtml(t('settings.deleteAccountSub'))}</div>
+              <div class="muted-sm" data-hold-sub>${escapeHtml(t('settings.deleteAccountSub'))}</div>
             </div>
           </div>
           <span class="material-symbols-outlined callout-row__chevron" aria-hidden="true">chevron_right</span>
@@ -144,6 +145,70 @@ function renderAccountSyncSection(sync) {
       </div>
     </section>
   `;
+}
+
+function bindHoldToConfirm(btn, onConfirm, durationMs = 1200) {
+  if (!btn || typeof onConfirm !== 'function') return;
+  let holdTimer = null;
+  let hintTimer = null;
+  let startedAt = 0;
+  let triggered = false;
+  const subEl = btn.querySelector('[data-hold-sub]');
+  const origSub = subEl?.textContent || '';
+
+  const cancelHold = (showHint = false) => {
+    clearTimeout(holdTimer);
+    holdTimer = null;
+    btn.classList.remove('is-holding');
+    if (showHint && !triggered && subEl && Date.now() - startedAt < durationMs) {
+      subEl.textContent = t('settings.holdToConfirm');
+      clearTimeout(hintTimer);
+      hintTimer = setTimeout(() => {
+        if (subEl.isConnected) subEl.textContent = origSub;
+      }, 1400);
+    }
+  };
+
+  const startHold = () => {
+    if (holdTimer) return;
+    triggered = false;
+    startedAt = Date.now();
+    clearTimeout(hintTimer);
+    if (subEl) subEl.textContent = t('settings.holdToConfirm');
+    btn.classList.remove('is-holding');
+    void btn.offsetWidth;
+    btn.classList.add('is-holding');
+    holdTimer = setTimeout(() => {
+      holdTimer = null;
+      triggered = true;
+      btn.classList.remove('is-holding');
+      if (subEl) subEl.textContent = origSub;
+      navigator.vibrate?.(18);
+      onConfirm();
+    }, durationMs);
+  };
+
+  btn.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    startHold();
+  });
+  btn.addEventListener('pointerup', () => cancelHold(true));
+  btn.addEventListener('pointerleave', () => cancelHold(false));
+  btn.addEventListener('pointercancel', () => cancelHold(false));
+
+  btn.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
+      e.preventDefault();
+      startHold();
+    }
+  });
+  btn.addEventListener('keyup', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      cancelHold(true);
+    }
+  });
+  btn.addEventListener('blur', () => cancelHold(false));
 }
 
 function bindAccountSyncActions(container, handlers) {
@@ -196,7 +261,7 @@ function bindAccountSyncActions(container, handlers) {
     }
   });
   container.querySelector('#btn-account-logout')?.addEventListener('click', () => handlers.onOpenLogout?.());
-  container.querySelector('#btn-account-delete')?.addEventListener('click', () => handlers.onOpenDeleteAccount?.());
+  bindHoldToConfirm(container.querySelector('#btn-account-delete'), () => handlers.onOpenDeleteAccount?.());
 }
 
 export function updateSettingsAccountSync(mainEl, sync, handlers) {
@@ -477,32 +542,46 @@ export function renderSettingsView(mainEl, store, handlers) {
             </select>
           </div>
 
-          <div class="toggle-row toggle-row--stack">
+          <div class="toggle-row">
             <div class="toggle-row__text">
               <div class="toggle-row__title">${escapeHtml(t('settings.themeTitle'))}</div>
               <div class="muted-sm">${escapeHtml(t('settings.themeDesc'))}</div>
             </div>
-            <div class="segmented" role="radiogroup" aria-label="${escapeHtml(t('settings.themeTitle'))}">
-              ${[
-                { id: 'system', label: t('onboarding.themeSystem') },
-                { id: 'light', label: t('onboarding.themeLight') },
-                { id: 'dark', label: t('onboarding.themeDark') }
-              ]
-                .map((opt) => {
-                  const active = (settings.theme || 'system') === opt.id;
-                  return `
-                    <button
-                      type="button"
-                      class="segmented__btn ${active ? 'is-active' : ''}"
-                      role="radio"
-                      aria-checked="${active}"
-                      data-theme-opt="${opt.id}"
-                    >
-                      ${escapeHtml(opt.label)}
-                    </button>
-                  `;
-                })
-                .join('')}
+            <div class="theme-switch-group">
+              ${(() => {
+                const themePref = settings.theme || 'system';
+                const isDarkActive =
+                  themePref === 'dark' ||
+                  (themePref === 'system' &&
+                    typeof document !== 'undefined' &&
+                    document.documentElement.dataset.theme === 'dark');
+                return `
+                  <button
+                    type="button"
+                    class="theme-pill-switch ${isDarkActive ? 'is-dark' : ''}"
+                    id="btn-theme-pill"
+                    role="switch"
+                    aria-checked="${isDarkActive}"
+                    aria-label="${escapeHtml(t('settings.themeTitle'))}"
+                  >
+                    <span class="theme-pill-switch__track" aria-hidden="true">
+                      <span class="theme-pill-switch__icon theme-pill-switch__icon--sun material-symbols-outlined icon-filled">light_mode</span>
+                      <span class="theme-pill-switch__icon theme-pill-switch__icon--moon material-symbols-outlined icon-filled">dark_mode</span>
+                      <span class="theme-pill-switch__thumb">
+                        <span class="material-symbols-outlined icon-filled">${isDarkActive ? 'dark_mode' : 'light_mode'}</span>
+                      </span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    class="theme-auto-chip ${themePref === 'system' ? 'is-active' : ''}"
+                    data-theme-opt="system"
+                    aria-pressed="${themePref === 'system'}"
+                  >
+                    ${escapeHtml(t('onboarding.themeSystem'))}
+                  </button>
+                `;
+              })()}
             </div>
           </div>
 
@@ -528,7 +607,8 @@ export function renderSettingsView(mainEl, store, handlers) {
             </label>
           </div>
 
-          <button type="button" class="callout-row callout-row--subtle" id="btn-export-backup">
+          <button type="button" class="callout-row callout-row--subtle liquid-copy-btn" id="btn-export-backup">
+            <span class="liquid-copy-fill" aria-hidden="true"></span>
             <div class="callout-row__left">
               <div class="callout-badge callout-badge--mint" aria-hidden="true">
                 <span class="material-symbols-outlined">download</span>
@@ -555,14 +635,15 @@ export function renderSettingsView(mainEl, store, handlers) {
           </button>
           <input type="file" id="input-import-file" accept="application/json,.json" hidden />
 
-          <button type="button" class="callout-row callout-row--subtle" id="btn-reset-demo">
+          <button type="button" class="callout-row callout-row--subtle hold-danger-btn" id="btn-reset-demo">
+            <span class="hold-danger-fill" aria-hidden="true"></span>
             <div class="callout-row__left">
               <div class="callout-badge callout-badge--danger" aria-hidden="true">
                 <span class="material-symbols-outlined">restart_alt</span>
               </div>
               <div class="callout-row__text">
                 <div class="callout-row__title">${escapeHtml(t('settings.resetTitle'))}</div>
-                <div class="muted-sm tabular-num">${escapeHtml(t('settings.lastSaved', { time: formatTime(state.lastSavedAt) }))}</div>
+                <div class="muted-sm tabular-num" data-hold-sub>${escapeHtml(t('settings.lastSaved', { time: formatTime(state.lastSavedAt) }))}</div>
               </div>
             </div>
             <span class="material-symbols-outlined callout-row__chevron" aria-hidden="true">chevron_right</span>
@@ -736,18 +817,45 @@ export function renderSettingsView(mainEl, store, handlers) {
     showToast(t('toast.languageSet', { language: opt ? opt.label : nextLang }));
   });
 
-  mainEl.querySelectorAll('[data-theme-opt]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const updated = store.updateSettings({ theme: btn.dataset.themeOpt });
-      handlers.onThemeChange?.(updated.theme);
-      handlers.onRefresh();
-      const labels = {
-        system: t('onboarding.themeSystem'),
-        light: t('onboarding.themeLight'),
-        dark: t('onboarding.themeDark')
-      };
-      showToast(t('toast.themeSet', { theme: labels[updated.theme] || t('onboarding.themeSystem') }));
-    });
+  const themePill = mainEl.querySelector('#btn-theme-pill');
+  const autoChip = mainEl.querySelector('[data-theme-opt="system"]');
+  const syncThemePillVisual = (isDark, isSystem) => {
+    if (themePill) {
+      themePill.classList.toggle('is-dark', isDark);
+      themePill.setAttribute('aria-checked', String(isDark));
+      themePill.classList.remove('is-switching');
+      void themePill.offsetWidth;
+      themePill.classList.add('is-switching');
+      clearTimeout(themePill._switchTimer);
+      themePill._switchTimer = setTimeout(() => themePill.classList.remove('is-switching'), 260);
+      const thumbIcon = themePill.querySelector('.theme-pill-switch__thumb .material-symbols-outlined');
+      if (thumbIcon) thumbIcon.textContent = isDark ? 'dark_mode' : 'light_mode';
+    }
+    if (autoChip) {
+      autoChip.classList.toggle('is-active', isSystem);
+      autoChip.setAttribute('aria-pressed', String(isSystem));
+    }
+  };
+
+  themePill?.addEventListener('click', () => {
+    const currentlyDark = document.documentElement.dataset.theme === 'dark';
+    const nextTheme = currentlyDark ? 'light' : 'dark';
+    const updated = store.updateSettings({ theme: nextTheme });
+    handlers.onThemeChange?.(updated.theme);
+    syncThemePillVisual(nextTheme === 'dark', false);
+    showToast(
+      t('toast.themeSet', {
+        theme: nextTheme === 'dark' ? t('onboarding.themeDark') : t('onboarding.themeLight')
+      })
+    );
+  });
+
+  autoChip?.addEventListener('click', () => {
+    const updated = store.updateSettings({ theme: 'system' });
+    handlers.onThemeChange?.(updated.theme);
+    const resolvedDark = document.documentElement.dataset.theme === 'dark';
+    syncThemePillVisual(resolvedDark, true);
+    showToast(t('toast.themeSet', { theme: t('onboarding.themeSystem') }));
   });
 
   mainEl.querySelectorAll('[data-unit]').forEach((btn) => {
@@ -774,39 +882,32 @@ export function renderSettingsView(mainEl, store, handlers) {
     const origBadgeHtml = badgeEl?.innerHTML || '';
     const origTitle = titleEl?.textContent || t('settings.exportTitle');
 
-    btn.classList.remove('is-success');
-    btn.classList.add('is-loading');
-    if (badgeEl) badgeEl.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span>';
-    if (titleEl) titleEl.textContent = t('settings.exportingBtn');
+    const json = store.exportBackupJson();
+    navigator.clipboard?.writeText?.(json).catch(() => {});
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `hydropop-backup-${store.todayKey()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(t('toast.backupExported'));
+
+    btn.classList.add('is-copied');
+    if (badgeEl) {
+      badgeEl.innerHTML = '<span class="material-symbols-outlined icon-filled" aria-hidden="true">check_circle</span>';
+    }
+    if (titleEl) titleEl.textContent = t('settings.copiedBtn');
 
     clearTimeout(btn._exportTimer);
     btn._exportTimer = setTimeout(() => {
-      const json = store.exportBackupJson();
-      const blob = new Blob([json], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `hydropop-backup-${store.todayKey()}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      showToast(t('toast.backupExported'));
-
-      btn.classList.remove('is-loading');
-      btn.classList.add('is-success');
-      if (badgeEl) {
-        badgeEl.innerHTML = '<span class="material-symbols-outlined icon-filled" aria-hidden="true">check_circle</span>';
-      }
-      if (titleEl) titleEl.textContent = t('settings.exportedBtn');
-
-      btn._exportTimer = setTimeout(() => {
-        btn.classList.remove('is-success');
-        if (badgeEl) badgeEl.innerHTML = origBadgeHtml;
-        if (titleEl) titleEl.textContent = origTitle;
-        delete btn.dataset.exportBusy;
-      }, 1500);
-    }, 180);
+      btn.classList.remove('is-copied');
+      if (badgeEl) badgeEl.innerHTML = origBadgeHtml;
+      if (titleEl) titleEl.textContent = origTitle;
+      delete btn.dataset.exportBusy;
+    }, 1500);
   });
 
   const fileInput = mainEl.querySelector('#input-import-file');
@@ -832,7 +933,7 @@ export function renderSettingsView(mainEl, store, handlers) {
     }
   });
 
-  mainEl.querySelector('#btn-reset-demo')?.addEventListener('click', handlers.onOpenReset);
+  bindHoldToConfirm(mainEl.querySelector('#btn-reset-demo'), () => handlers.onOpenReset?.());
   bindAccountSyncActions(mainEl, handlers);
   mainEl.querySelector('#btn-open-privacy')?.addEventListener('click', () => handlers.onOpenPrivacy?.());
 }

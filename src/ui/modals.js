@@ -304,19 +304,40 @@ export function openCustomAmountModal(
       </div>
       <div class="field-group">
         <label class="field-label" for="custom-ml-input">${escapeHtml(t('modal.customAmountLabel', { unit: unitLabel }))}</label>
-        <input
-          id="custom-ml-input"
-          class="field-input"
-          type="number"
-          inputmode="decimal"
-          min="${minVal}"
-          max="${maxVal}"
-          step="${stepVal}"
-          value="${defaultVal}"
-          aria-describedby="custom-ml-error"
-          data-autofocus
-          required
-        />
+        <div class="ml-stepper-wrap" id="custom-ml-stepper">
+          <button
+            type="button"
+            class="ml-stepper-btn"
+            id="btn-custom-dec"
+            aria-label="-${isOz ? '1' : '50'} ${escapeHtml(unitLabel)}"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">remove</span>
+          </button>
+          <div class="ml-stepper-field">
+            <input
+              id="custom-ml-input"
+              class="field-input ml-stepper-input tabular-num"
+              type="number"
+              inputmode="decimal"
+              min="${minVal}"
+              max="${maxVal}"
+              step="${stepVal}"
+              value="${defaultVal}"
+              aria-describedby="custom-ml-error"
+              data-autofocus
+              required
+            />
+            <span class="ml-stepper-delta-host" id="custom-ml-delta-host" aria-hidden="true"></span>
+          </div>
+          <button
+            type="button"
+            class="ml-stepper-btn"
+            id="btn-custom-inc"
+            aria-label="+${isOz ? '1' : '50'} ${escapeHtml(unitLabel)}"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">add</span>
+          </button>
+        </div>
         <span class="field-hint">${escapeHtml(t('modal.customAllowedRange', { min: minVal, max: maxVal, unit: unitLabel }))}</span>
         <span class="field-error" id="custom-ml-error" role="alert" hidden></span>
       </div>
@@ -338,6 +359,8 @@ export function openCustomAmountModal(
     `,
     (sheet) => {
       const form = sheet.querySelector('#form-custom-amount');
+      const stepperWrap = sheet.querySelector('#custom-ml-stepper');
+      const deltaHost = sheet.querySelector('#custom-ml-delta-host');
       const amountInput = sheet.querySelector('#custom-ml-input');
       const labelInput = sheet.querySelector('#custom-label-input');
       const errorEl = sheet.querySelector('#custom-ml-error');
@@ -347,6 +370,38 @@ export function openCustomAmountModal(
         errorEl.textContent = '';
         amountInput.removeAttribute('aria-invalid');
       };
+
+      const stepAmount = (dir) => {
+        const stepDelta = (isOz ? 1 : 50) * dir;
+        const parsed = Number.parseFloat(String(amountInput.value || '').replace(',', '.'));
+        const baseVal = Number.isFinite(parsed) ? parsed : Number(defaultVal);
+        const nextVal = Math.min(maxVal, Math.max(minVal, Math.round((baseVal + stepDelta) * 10) / 10));
+        amountInput.value = String(nextVal);
+        selectedBuiltin = false;
+        selectedPresetDrinkId = null;
+        clearError();
+
+        if (stepperWrap) {
+          stepperWrap.classList.remove('is-nudge-left', 'is-nudge-right');
+          void stepperWrap.offsetWidth;
+          stepperWrap.classList.add(dir < 0 ? 'is-nudge-left' : 'is-nudge-right');
+          clearTimeout(stepperWrap._nudgeTimer);
+          stepperWrap._nudgeTimer = setTimeout(() => {
+            stepperWrap.classList.remove('is-nudge-left', 'is-nudge-right');
+          }, 220);
+        }
+
+        if (deltaHost) {
+          const badge = document.createElement('span');
+          badge.className = `ml-stepper-delta ${dir < 0 ? 'is-neg' : 'is-pos'}`;
+          badge.textContent = dir > 0 ? `+${Math.abs(stepDelta)}` : `-${Math.abs(stepDelta)}`;
+          deltaHost.appendChild(badge);
+          setTimeout(() => badge.remove(), 400);
+        }
+      };
+
+      sheet.querySelector('#btn-custom-dec')?.addEventListener('click', () => stepAmount(-1));
+      sheet.querySelector('#btn-custom-inc')?.addEventListener('click', () => stepAmount(1));
 
       const presetsStrip = sheet.querySelector('#custom-presets-strip');
       let selectedBuiltin = false;
