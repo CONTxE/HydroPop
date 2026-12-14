@@ -1,7 +1,8 @@
 import { t } from '../i18n.js';
 import { renderMascotSVG } from '../mascots.js';
 import { calculateSmartGoal } from '../state.js';
-import { escapeHtml, formatVolume } from '../utils/format.js';
+import { bindTolerantNumericInput, escapeHtml, formatVolume, parseTolerantNumber } from '../utils/format.js';
+import { bindRangeScrubber } from '../ui/rangeScrubber.js';
 
 const GOAL_MIN = 1000;
 const GOAL_MAX = 4500;
@@ -83,10 +84,8 @@ export function renderOnboardingView(
             <input
               id="ob-weight"
               class="field-input tabular-num"
-              type="number"
-              inputmode="numeric"
-              min="35"
-              max="160"
+              type="text"
+              inputmode="decimal"
               value="${weightKg}"
               required
             />
@@ -132,16 +131,19 @@ export function renderOnboardingView(
               <span class="material-symbols-outlined" aria-hidden="true">add</span>
             </button>
           </div>
-          <input
-            id="ob-goal-range"
-            class="goal-range"
-            type="range"
-            min="${GOAL_MIN}"
-            max="${GOAL_MAX}"
-            step="50"
-            value="${dailyGoal}"
-            aria-label="${escapeHtml(t('onboarding.rangeAria'))}"
-          />
+          <div class="range-scrubber-wrap">
+            <div class="range-scrubber-bubble tabular-num" id="ob-goal-bubble" aria-hidden="true"></div>
+            <input
+              id="ob-goal-range"
+              class="goal-range"
+              type="range"
+              min="${GOAL_MIN}"
+              max="${GOAL_MAX}"
+              step="50"
+              value="${dailyGoal}"
+              aria-label="${escapeHtml(t('onboarding.rangeAria'))}"
+            />
+          </div>
           <span class="field-hint tabular-num" id="ob-smart-hint"></span>
         </div>
 
@@ -191,6 +193,11 @@ export function renderOnboardingView(
   const nameInput = containerEl.querySelector('#ob-name');
   const weightInput = containerEl.querySelector('#ob-weight');
   const rangeEl = containerEl.querySelector('#ob-goal-range');
+  const rangeScrubber = bindRangeScrubber(
+    rangeEl,
+    containerEl.querySelector('#ob-goal-bubble'),
+    (val) => formatVolume(val, 'ml')
+  );
 
   nameInput?.addEventListener('input', () => {
     name = nameInput.value;
@@ -201,10 +208,12 @@ export function renderOnboardingView(
       dailyGoal = calculateSmartGoal(weightKg, activity);
     }
     updateGoalDisplay();
+    rangeScrubber.sync();
   };
 
+  bindTolerantNumericInput(weightInput, { allowDecimal: true });
   weightInput?.addEventListener('input', () => {
-    const parsed = Number(weightInput.value);
+    const parsed = parseTolerantNumber(weightInput.value);
     if (Number.isFinite(parsed) && parsed >= 35 && parsed <= 160) {
       weightKg = Math.round(parsed);
       syncSmartGoalIfAuto();
@@ -230,6 +239,7 @@ export function renderOnboardingView(
     const rounded = Math.round(numVal / 50) * 50;
     dailyGoal = Math.min(GOAL_MAX, Math.max(GOAL_MIN, rounded));
     updateGoalDisplay();
+    rangeScrubber.sync();
   };
 
   containerEl.querySelector('#ob-goal-dec')?.addEventListener('click', () => setGoalClamped(dailyGoal - 100));
@@ -249,7 +259,7 @@ export function renderOnboardingView(
   });
 
   const collectPayload = () => {
-    const rawWeight = Number(weightInput?.value);
+    const rawWeight = parseTolerantNumber(weightInput?.value);
     const safeWeight = Number.isFinite(rawWeight)
       ? Math.min(160, Math.max(35, Math.round(rawWeight)))
       : weightKg;

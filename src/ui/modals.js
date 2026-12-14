@@ -14,7 +14,8 @@ import {
 } from '../state.js';
 import { getFaceMarkup, renderMascotSVG } from '../mascots.js';
 import { renderContainerSvg } from './drinkIcons.js';
-import { escapeHtml, formatVolume } from '../utils/format.js';
+import { bindTolerantNumericInput, escapeHtml, formatVolume, parseTolerantNumber } from '../utils/format.js';
+import { beginDelayedAsyncAction, SPINNER_DELAY_MS } from './asyncButton.js';
 import { syncThemeColor } from '../theme.js';
 
 let lastFocusedEl = null;
@@ -320,11 +321,8 @@ export function openCustomAmountModal(
             <input
               id="custom-ml-input"
               class="field-input ml-stepper-input tabular-num"
-              type="number"
+              type="text"
               inputmode="decimal"
-              min="${minVal}"
-              max="${maxVal}"
-              step="${stepVal}"
               value="${defaultVal}"
               aria-describedby="custom-ml-error"
               data-autofocus
@@ -376,7 +374,7 @@ export function openCustomAmountModal(
 
       const stepAmount = (dir) => {
         const stepDelta = (isOz ? 1 : 50) * dir;
-        const parsed = Number.parseFloat(String(amountInput.value || '').replace(',', '.'));
+        const parsed = parseTolerantNumber(amountInput.value);
         const baseVal = Number.isFinite(parsed) ? parsed : Number(defaultVal);
         const nextVal = Math.min(maxVal, Math.max(minVal, Math.round((baseVal + stepDelta) * 10) / 10));
         amountInput.value = String(nextVal);
@@ -437,6 +435,7 @@ export function openCustomAmountModal(
         });
       };
 
+      bindTolerantNumericInput(amountInput, { allowDecimal: true });
       amountInput.addEventListener('input', () => {
         selectedBuiltin = false;
         clearError();
@@ -450,7 +449,7 @@ export function openCustomAmountModal(
 
       form.addEventListener('submit', (e) => {
         e.preventDefault();
-        const rawVal = Number.parseFloat(amountInput.value.replace(',', '.'));
+        const rawVal = parseTolerantNumber(amountInput.value);
         if (!Number.isFinite(rawVal) || rawVal < minVal || rawVal > maxVal) {
           errorEl.textContent = t('modal.customErrRange', { min: minVal, max: maxVal, unit: unitLabel });
           errorEl.hidden = false;
@@ -577,11 +576,9 @@ export function openLifestyleModal({ weightKg, activity }, { onSaveLifestyle }) 
         <label class="field-label" for="calc-weight">${escapeHtml(t('modal.lifestyleWeight'))}</label>
         <input
           id="calc-weight"
-          class="field-input"
-          type="number"
-          inputmode="numeric"
-          min="35"
-          max="160"
+          class="field-input tabular-num"
+          type="text"
+          inputmode="decimal"
           value="${weightKg}"
           aria-describedby="calc-weight-error"
           data-autofocus
@@ -609,6 +606,7 @@ export function openLifestyleModal({ weightKg, activity }, { onSaveLifestyle }) 
       const activitySelect = sheet.querySelector('#calc-activity');
       const errorEl = sheet.querySelector('#calc-weight-error');
 
+      bindTolerantNumericInput(weightInput, { allowDecimal: true });
       weightInput.addEventListener('input', () => {
         errorEl.hidden = true;
         weightInput.removeAttribute('aria-invalid');
@@ -617,7 +615,7 @@ export function openLifestyleModal({ weightKg, activity }, { onSaveLifestyle }) 
       sheet.querySelector('#modal-cancel')?.addEventListener('click', closeModal);
       form.addEventListener('submit', (e) => {
         e.preventDefault();
-        const rawWeight = Number(weightInput.value);
+        const rawWeight = parseTolerantNumber(weightInput.value);
         if (!Number.isFinite(rawWeight) || rawWeight < 35 || rawWeight > 160) {
           errorEl.textContent = t('modal.lifestyleErrWeight');
           errorEl.hidden = false;
@@ -655,15 +653,27 @@ function renderCheckDropSvg(level) {
   `;
 }
 
+export function shouldDismissSheetOnSwipe({ deltaY, sheetHeight = 0, velocityY = 0 } = {}) {
+  if (velocityY > 0.55 && deltaY > 36) return true;
+  const threshold = sheetHeight > 0 ? sheetHeight * 0.4 : 75;
+  return deltaY >= threshold;
+}
+
 function bindSheetSwipeToClose(sheet, handle) {
   if (!sheet || !handle) return;
   let startY = 0;
+  let lastY = 0;
+  let lastTime = 0;
+  let velocityY = 0;
   let deltaY = 0;
   let dragging = false;
 
   handle.addEventListener('pointerdown', (e) => {
     dragging = true;
     startY = e.clientY;
+    lastY = e.clientY;
+    lastTime = performance.now();
+    velocityY = 0;
     deltaY = 0;
     sheet.style.transition = 'none';
     handle.setPointerCapture?.(e.pointerId);
@@ -671,19 +681,37 @@ function bindSheetSwipeToClose(sheet, handle) {
 
   handle.addEventListener('pointermove', (e) => {
     if (!dragging) return;
+    const now = performance.now();
+    const dt = now - lastTime;
+    const dy = e.clientY - lastY;
+    if (dt >= 4) {
+      const instantVelocity = dy / dt;
+      velocityY = velocityY === 0 ? instantVelocity : velocityY * 0.35 + instantVelocity * 0.65;
+      lastY = e.clientY;
+      lastTime = now;
+    }
     deltaY = Math.max(0, e.clientY - startY);
     sheet.style.transform = `translateY(${deltaY}px)`;
   });
 
-  const endDrag = () => {
+  const endDrag = (e) => {
     if (!dragging) return;
     dragging = false;
-    sheet.style.transition = '';
-    if (deltaY > 75) {
+    const now = performance.now();
+    const idleMs = now - lastTime;
+    const effectiveVelocity = e?.type === 'pointercancel' || idleMs > 120 ? 0 : velocityY;
+    const sheetHeight = sheet.getBoundingClientRect?.().height || 0;
+
+    if (e?.type !== 'pointercancel' && shouldDismissSheetOnSwipe({ deltaY, sheetHeight, velocityY: effectiveVelocity })) {
+      sheet.style.transition = '';
       sheet.style.transform = '';
       closeModal();
     } else {
+      sheet.style.transition = 'transform 200ms var(--ease-snappy)';
       sheet.style.transform = '';
+      setTimeout(() => {
+        if (sheet.isConnected && !dragging) sheet.style.transition = '';
+      }, 210);
     }
   };
 
@@ -894,6 +922,8 @@ export function openAuthModal(
   let currentEmail = initialEmail || '';
   let showPassword = false;
   let busy = false;
+  let showSpinner = false;
+  let spinnerTimer = null;
   let errorMsg = '';
   let infoMsg = '';
 
@@ -1003,16 +1033,20 @@ export function openAuthModal(
               ? `<button type="button" class="btn-secondary" id="btn-auth-back-login" ${busy ? 'disabled' : ''}>${escapeHtml(t('auth.backToLogin'))}</button>`
               : `<button type="button" class="btn-secondary" id="btn-auth-cancel" ${busy ? 'disabled' : ''}>${escapeHtml(t('common.cancel'))}</button>`
           }
-          <button type="submit" class="btn-primary" id="btn-auth-submit" ${busy ? 'disabled' : ''}>
-            ${escapeHtml(
-              busy
-                ? t('auth.wait')
-                : isReset
-                  ? t('auth.sendEmail')
-                  : isSignup
-                    ? t('auth.createAccount')
-                    : t('auth.tabLogin')
-            )}
+          <button type="submit" class="btn-primary action-feedback-btn" id="btn-auth-submit" ${busy ? 'disabled' : ''}>
+            ${
+              busy && showSpinner
+                ? `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(t('auth.wait'))}</span>`
+                : `<span>${escapeHtml(
+                    busy
+                      ? t('auth.wait')
+                      : isReset
+                        ? t('auth.sendEmail')
+                        : isSignup
+                          ? t('auth.createAccount')
+                          : t('auth.tabLogin')
+                  )}</span>`
+            }
           </button>
         </div>
       </form>
@@ -1125,25 +1159,41 @@ export function openAuthModal(
       }
 
       busy = true;
+      showSpinner = false;
+      clearTimeout(spinnerTimer);
       errorMsg = '';
       infoMsg = '';
       mount(sheet);
+      spinnerTimer = setTimeout(() => {
+        if (!busy || !sheet.isConnected) return;
+        showSpinner = true;
+        const submitBtn = sheet.querySelector('#btn-auth-submit');
+        if (submitBtn) {
+          submitBtn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(t('auth.wait'))}</span>`;
+        }
+      }, SPINNER_DELAY_MS);
 
       try {
         if (mode === 'login') {
           await onSignIn?.({ email, password });
+          clearTimeout(spinnerTimer);
           closeModal();
         } else if (mode === 'signup') {
           await onSignUp?.({ email, password, name: initialName });
+          clearTimeout(spinnerTimer);
           closeModal();
         } else {
           await onSendReset?.(email);
+          clearTimeout(spinnerTimer);
           busy = false;
+          showSpinner = false;
           infoMsg = t('auth.resetSentInfo');
           mount(sheet);
         }
       } catch (err) {
+        clearTimeout(spinnerTimer);
         busy = false;
+        showSpinner = false;
         errorMsg = err?.message || t('auth.errGeneric');
         mount(sheet);
         triggerShake(sheet.querySelector('#auth-password') || sheet.querySelector('#auth-email'));
@@ -1223,20 +1273,15 @@ export function openPasswordRecoveryModal({ onUpdatePassword }) {
           return;
         }
         errEl.hidden = true;
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.textContent = t('recovery.saving');
-        }
+        const asyncCtrl = beginDelayedAsyncAction(submitBtn, { pendingLabel: t('recovery.saving') });
         try {
           await onUpdatePassword?.(v1);
+          asyncCtrl.cancel();
           closeModal();
         } catch (err) {
+          asyncCtrl.cancel(`<span>${escapeHtml(t('recovery.savePw'))}</span>`);
           errEl.textContent = err?.message || t('recovery.errUpdate');
           errEl.hidden = false;
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.textContent = t('recovery.savePw');
-          }
         }
       });
     },
@@ -1268,10 +1313,15 @@ export function openLogoutConfirmModal({ email, hasPendingChanges, isOnline, has
       sheet.querySelector('#m-cancel-logout')?.addEventListener('click', closeModal);
       const confirmBtn = sheet.querySelector('#m-confirm-logout');
       confirmBtn?.addEventListener('click', async () => {
-        confirmBtn.disabled = true;
-        confirmBtn.textContent = t('logout.signingOut');
-        await onConfirmLogout();
-        closeModal();
+        const asyncCtrl = beginDelayedAsyncAction(confirmBtn, { pendingLabel: t('logout.signingOut') });
+        try {
+          await onConfirmLogout();
+          asyncCtrl.cancel();
+          closeModal();
+        } catch (err) {
+          asyncCtrl.cancel(`<span>${escapeHtml(t('logout.confirm'))}</span>`);
+          throw err;
+        }
       });
     },
     { labelledBy: 'modal-title-logout' }
@@ -1341,21 +1391,16 @@ export function openDeleteAccountModal({ email, isOnline }, { onConfirmDelete })
           triggerShake(wordInput);
           return;
         }
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.textContent = t('delete.deleting');
-        }
+        const asyncCtrl = beginDelayedAsyncAction(submitBtn, { pendingLabel: t('delete.deleting') });
         try {
           await onConfirmDelete();
+          asyncCtrl.cancel();
           closeModal();
         } catch (err) {
+          asyncCtrl.cancel(`<span>${escapeHtml(t('delete.confirmBtn'))}</span>`);
           if (errorEl) {
             errorEl.textContent = err?.message || t('delete.errFailed');
             errorEl.hidden = false;
-          }
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.textContent = t('delete.confirmBtn');
           }
         }
       });

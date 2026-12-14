@@ -6,6 +6,8 @@
  * - ID univoci per <defs> per evitare collisioni tra hero, modali e miniature
  */
 
+import { computeGoalGradientPct } from './utils/format.js';
+
 let svgInstanceSeq = 0;
 
 const LEVEL_TO_MASCOT_KEY = {
@@ -280,14 +282,12 @@ export function computeFillY(mascotOrLevel, percent) {
   const cfg = getContainerConfig(mascotId);
   const numericPct = Number.isFinite(percent) ? percent : 0;
 
-  if (numericPct <= 0) {
-    return cfg.bottomY + 20;
-  }
   if (numericPct >= 100) {
     return cfg.topY - 22;
   }
 
-  const clamped = Math.max(1, Math.min(99, numericPct));
+  // Goal-Gradient 6% head start so empty containers still look primed
+  const clamped = Math.min(99, computeGoalGradientPct(numericPct));
   const minVisualY = cfg.bottomY - 8;
   const maxVisualY = cfg.topY - 6;
   const span = minVisualY - maxVisualY;

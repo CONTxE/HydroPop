@@ -15,7 +15,7 @@ import {
 import { computeFillY, getFaceBand, getFaceMarkup, getFaceScale, getFaceYOffset, renderMascotSVG } from '../mascots.js';
 import { attachMascotInteractions } from '../physics.js';
 import { renderContainerSvg } from '../ui/drinkIcons.js';
-import { escapeHtml, formatRelativeTime, formatTime, formatTodayDate, formatVolume } from '../utils/format.js';
+import { computeGoalGradientPct, escapeHtml, formatRelativeTime, formatTime, formatTodayDate, formatVolume } from '../utils/format.js';
 
 export const MAX_TAP_DRAG_PX = 8;
 
@@ -215,6 +215,9 @@ export function renderTodayView(mainEl, store, handlers) {
             <span class="hero-current tabular-num" id="today-current">${formatVolume(m.totalMl, m.unit, false)}</span>
             <span class="hero-target tabular-num" id="today-target">/ ${formatVolume(m.goalMl, m.unit)}</span>
           </div>
+          <div class="xp-bar-track hero-goal-track" aria-hidden="true">
+            <div class="xp-bar-fill hero-goal-fill" id="today-goal-bar-fill" style="width:${computeGoalGradientPct(m.percent)}%"></div>
+          </div>
           <p class="hero-message" id="today-message">${m.messageHtml}</p>
           <div
             class="pace-pill ${m.pace.inWindow && !reached ? (m.pace.status === 'behind' ? 'pace-pill--behind' : 'pace-pill--ok') : ''}"
@@ -236,7 +239,7 @@ export function renderTodayView(mainEl, store, handlers) {
             <span class="xp-card__pct tabular-num" id="today-xp-pct">${m.prog.progressToNextPct}%</span>
           </div>
           <div class="xp-bar-track" aria-hidden="true">
-            <div class="xp-bar-fill" id="today-xp-fill" style="width:${m.prog.progressToNextPct}%"></div>
+            <div class="xp-bar-fill" id="today-xp-fill" style="width:${computeGoalGradientPct(m.prog.progressToNextPct)}%"></div>
           </div>
         </button>
       </section>
@@ -526,6 +529,7 @@ function updateTodayViewInPlace(mainEl, store, { addedEffectiveMl = 0, justReach
   const xpLabel = view.querySelector('#today-xp-label');
   const xpPct = view.querySelector('#today-xp-pct');
   const xpFill = view.querySelector('#today-xp-fill');
+  const goalBarFill = view.querySelector('#today-goal-bar-fill');
   const streakEl = view.querySelector('#today-streak-val');
   const lastSipEl = view.querySelector('#today-last-sip');
   const sipsCountEl = view.querySelector('#today-sips-count span:last-child');
@@ -580,7 +584,8 @@ function updateTodayViewInPlace(mainEl, store, { addedEffectiveMl = 0, justReach
 
   if (xpLabel) xpLabel.textContent = m.levelProgressText;
   if (xpPct) xpPct.textContent = `${m.prog.progressToNextPct}%`;
-  if (xpFill) xpFill.style.width = `${m.prog.progressToNextPct}%`;
+  if (xpFill) xpFill.style.width = `${computeGoalGradientPct(m.prog.progressToNextPct)}%`;
+  if (goalBarFill) goalBarFill.style.width = `${computeGoalGradientPct(m.percent)}%`;
 
   if (streakEl) streakEl.textContent = `${m.streak} ${m.streak === 1 ? t('common.day') : t('common.days')}`;
   if (lastSipEl) lastSipEl.textContent = formatRelativeTime(m.lastLog?.timestamp, store.now());
