@@ -827,7 +827,7 @@ export function renderSettingsView(mainEl, store, handlers) {
       void themePill.offsetWidth;
       themePill.classList.add('is-switching');
       clearTimeout(themePill._switchTimer);
-      themePill._switchTimer = setTimeout(() => themePill.classList.remove('is-switching'), 260);
+      themePill._switchTimer = setTimeout(() => themePill.classList.remove('is-switching'), 220);
       const thumbIcon = themePill.querySelector('.theme-pill-switch__thumb .material-symbols-outlined');
       if (thumbIcon) thumbIcon.textContent = isDark ? 'dark_mode' : 'light_mode';
     }

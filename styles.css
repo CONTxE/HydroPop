@@ -131,9 +131,9 @@
   --font-display: 'Fredoka', 'Figtree', -apple-system, BlinkMacSystemFont, sans-serif;
 
   /* Motion */
+  --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   --app-max-w: 440px;
   --nav-height: 64px;
@@ -1086,7 +1086,7 @@ button {
   border-top-color: rgba(255, 255, 255, 0.96);
   box-shadow: 0 8px 20px rgba(10, 48, 60, 0.07), inset 0 1.5px 0 rgba(255, 255, 255, 0.88);
   text-align: center;
-  transition: transform 0.22s var(--ease-bounce), box-shadow 0.18s ease, background 0.16s ease;
+  transition: transform 200ms var(--ease-snappy), box-shadow 180ms var(--ease-snappy), background 180ms var(--ease-snappy);
 }
 
 .quick-btn--glass .quick-btn__surface {
@@ -1112,18 +1112,17 @@ button {
 }
 
 .quick-btn:active .quick-btn__surface {
-  transform: scale(0.93);
-  transition-duration: 0.08s;
-  transition-timing-function: ease-out;
+  transform: scale(0.97);
+  transition-duration: 90ms;
+  transition-timing-function: var(--ease-snappy);
 }
 
 .quick-btn.is-tapped .quick-btn__surface {
-  animation: quickConfirm 0.22s var(--ease-bounce);
+  animation: quickConfirm 200ms var(--ease-snappy);
 }
 
 @keyframes quickConfirm {
-  0% { transform: scale(0.93); }
-  55% { transform: scale(1.03); }
+  0% { transform: scale(0.97); }
   100% { transform: scale(1); }
 }
 
@@ -1964,7 +1963,7 @@ button {
   height: 30px;
   border-radius: var(--radius-full);
   background: var(--surface-strong);
-  transition: background 0.2s ease;
+  transition: background 200ms var(--ease-snappy);
 }
 
 .switch-track::after {
@@ -1977,11 +1976,7 @@ button {
   border-radius: var(--radius-full);
   background: var(--surface-card);
   box-shadow: 0 2px 6px rgba(10, 30, 46, 0.16);
-  transition: transform 0.22s var(--ease-bounce), width 0.14s ease-out;
-}
-
-.switch:active .switch-track::after {
-  width: 28px;
+  transition: transform 200ms var(--ease-snappy);
 }
 
 .switch input:checked + .switch-track {
@@ -1990,11 +1985,6 @@ button {
 
 .switch input:checked + .switch-track::after {
   transform: translateX(24px);
-}
-
-.switch:active input:checked + .switch-track::after {
-  transform: translateX(20px);
-  width: 28px;
 }
 
 .switch input:focus-visible + .switch-track {
@@ -2327,17 +2317,17 @@ button {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  animation: sheetPop 0.22s var(--ease-bounce);
+  animation: sheetPop 220ms var(--ease-snappy);
 }
 
 .modal-sheet.is-opening {
-  animation: sheetPop 0.22s var(--ease-bounce);
+  animation: sheetPop 220ms var(--ease-snappy);
 }
 
 @keyframes sheetPop {
   from {
     opacity: 0;
-    transform: scale(0.92) translateY(10px);
+    transform: scale(0.97) translateY(8px);
   }
   to {
     opacity: 1;
@@ -3181,43 +3171,6 @@ button {
   color: var(--ink-secondary);
 }
 
-/* ==================== REDUCED MOTION ==================== */
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  .wave-front,
-  .wave-back,
-  .bubble,
-  .fish-swim,
-  .duck-float {
-    animation: none;
-  }
-
-  .view-fade,
-  .modal-sheet,
-  .mascot-stage.is-splashing,
-  .quick-btn.is-tapped .quick-btn__surface,
-  .hero-celebration-ring.is-bursting {
-    animation: none;
-  }
-
-  .liquid-level {
-    transition: transform 0.2s linear;
-  }
-
-  .mascot-delta {
-    animation: deltaFadeOnly 0.7s ease forwards;
-  }
-
-  @keyframes deltaFadeOnly {
-    0% { opacity: 0; }
-    20% { opacity: 1; }
-    100% { opacity: 0; }
-  }
-}
-
 /* ==================== SPARKLES, PACE PILL, WEEK NAV & COFFEE ==================== */
 .mascot-sparkles {
   opacity: 0;
@@ -3832,7 +3785,7 @@ body.is-onboarding .bottom-nav-wrap {
 
 /* ==================== TACTILE MICRO-INTERACTIONS ==================== */
 
-/* Squash & stretch with elastic bounce-back on interactive cards & action pills */
+/* Crisp tactile micro-interactions on interactive cards & action pills */
 .mascot-card:not(.is-locked),
 .xp-card:not(.xp-card--static),
 .callout-row:not(.callout-row--static),
@@ -3841,7 +3794,7 @@ body.is-onboarding .bottom-nav-wrap {
 .liquid-intensity-pill,
 .drink-chip:not(.drink-chip--info),
 .bar-col {
-  transition: transform 0.22s var(--ease-bounce), box-shadow 0.18s ease, background 0.16s ease, border-color 0.16s ease;
+  transition: transform 200ms var(--ease-snappy), box-shadow 180ms var(--ease-snappy), background 180ms var(--ease-snappy), border-color 180ms var(--ease-snappy);
 }
 
 .mascot-card:not(.is-locked):active,
@@ -3852,9 +3805,9 @@ body.is-onboarding .bottom-nav-wrap {
 .liquid-intensity-pill:active,
 .drink-chip:not(.drink-chip--info):active,
 .bar-col:active {
-  transform: scale(0.93);
-  transition-duration: 0.08s;
-  transition-timing-function: ease-out;
+  transform: scale(0.97);
+  transition-duration: 90ms;
+  transition-timing-function: var(--ease-snappy);
 }
 
 /* Staggering on tab entrance for History & Settings (25ms step, max 150ms) */
@@ -3882,7 +3835,7 @@ body.is-onboarding .bottom-nav-wrap {
 
 [data-view="storico"].view-fade > *,
 [data-view="impostazioni"].view-fade > * {
-  animation: staggerEnter 0.22s var(--ease-out) both;
+  animation: staggerEnter 200ms var(--ease-snappy) both;
 }
 
 [data-view="storico"].view-fade > :nth-child(1),
@@ -3902,7 +3855,7 @@ body.is-onboarding .bottom-nav-wrap {
 
 [data-view="storico"].view-fade .summary-card,
 [data-view="storico"].view-fade .log-item {
-  animation: staggerEnter 0.22s var(--ease-out) both;
+  animation: staggerEnter 200ms var(--ease-snappy) both;
 }
 
 [data-view="storico"].view-fade .summary-card:nth-child(1),
@@ -3917,7 +3870,7 @@ body.is-onboarding .bottom-nav-wrap {
 
 [data-view="storico"].view-fade .bar-col .bar-capsule {
   transform-origin: bottom center;
-  animation: barGrowIn 0.22s var(--ease-bounce) both;
+  animation: barGrowIn 220ms var(--ease-snappy) both;
 }
 
 [data-view="storico"].view-fade .bar-col:nth-of-type(1) .bar-capsule { animation-delay: 0ms; }
@@ -4014,7 +3967,7 @@ body.is-onboarding .bottom-nav-wrap {
 
 /* ==================== SMOKED OPTICAL GLASS MICRO-INTERACTIONS ==================== */
 
-/* 1. Elastic Theme Pill Switch (Settings) */
+/* 1. Crisp Theme Pill Switch (Settings) */
 .theme-switch-group {
   display: inline-flex;
   align-items: center;
@@ -4042,7 +3995,7 @@ body.is-onboarding .bottom-nav-wrap {
   box-shadow: inset 0 1px 3px rgba(10, 30, 46, 0.1), 0 4px 12px rgba(10, 30, 46, 0.06);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  transition: background 0.24s ease, border-color 0.24s ease;
+  transition: background 200ms var(--ease-snappy), border-color 200ms var(--ease-snappy);
 }
 
 .theme-pill-switch.is-dark .theme-pill-switch__track {
@@ -4054,7 +4007,7 @@ body.is-onboarding .bottom-nav-wrap {
 .theme-pill-switch__icon {
   font-size: 16px;
   opacity: 0.42;
-  transition: opacity 0.2s ease, transform 0.24s var(--ease-bounce);
+  transition: opacity 180ms var(--ease-snappy), transform 200ms var(--ease-snappy);
 }
 
 .theme-pill-switch__icon--sun {
@@ -4078,12 +4031,12 @@ body.is-onboarding .bottom-nav-wrap {
   color: #d97706;
   box-shadow: 0 3px 10px rgba(10, 30, 46, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   transform-origin: center;
-  transition: transform 0.26s var(--ease-bounce), background 0.22s ease, color 0.22s ease;
+  transition: transform 200ms var(--ease-snappy), background 200ms var(--ease-snappy), color 200ms var(--ease-snappy);
 }
 
 .theme-pill-switch__thumb .material-symbols-outlined {
   font-size: 17px;
-  transition: transform 0.26s var(--ease-bounce);
+  transition: transform 200ms var(--ease-snappy);
 }
 
 .theme-pill-switch.is-dark .theme-pill-switch__thumb {
@@ -4093,33 +4046,13 @@ body.is-onboarding .bottom-nav-wrap {
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
-.theme-pill-switch.is-switching .theme-pill-switch__thumb {
-  animation: themeThumbStretch 0.26s var(--ease-bounce);
-}
-
 .theme-pill-switch.is-switching .theme-pill-switch__thumb .material-symbols-outlined {
-  animation: themeIconSpin 0.26s var(--ease-bounce);
-}
-
-@keyframes themeThumbStretch {
-  0% { transform: translateX(0) scaleX(1); }
-  40% { transform: translateX(16px) scaleX(1.26) scaleY(0.92); }
-  100% { transform: translateX(0) scaleX(1); }
-}
-
-.theme-pill-switch.is-dark.is-switching .theme-pill-switch__thumb {
-  animation: themeThumbStretchDark 0.26s var(--ease-bounce);
-}
-
-@keyframes themeThumbStretchDark {
-  0% { transform: translateX(0) scaleX(1); }
-  40% { transform: translateX(16px) scaleX(1.26) scaleY(0.92); }
-  100% { transform: translateX(32px) scaleX(1); }
+  animation: themeIconSpin 220ms var(--ease-snappy);
 }
 
 @keyframes themeIconSpin {
-  0% { transform: rotate(-90deg) scale(0.8); }
-  100% { transform: rotate(0deg) scale(1); }
+  0% { transform: rotate(-90deg) scale(0.92); opacity: 0.75; }
+  100% { transform: rotate(0deg) scale(1); opacity: 1; }
 }
 
 .theme-auto-chip {
@@ -4131,11 +4064,11 @@ body.is-onboarding .bottom-nav-wrap {
   color: var(--ink-muted);
   background: var(--surface-tonal);
   border: 1px solid var(--border-subtle);
-  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.2s var(--ease-bounce);
+  transition: background 180ms var(--ease-snappy), color 180ms var(--ease-snappy), border-color 180ms var(--ease-snappy), transform 180ms var(--ease-snappy);
 }
 
 .theme-auto-chip:active {
-  transform: scale(0.93);
+  transform: scale(0.97);
 }
 
 .theme-auto-chip.is-active {
@@ -4155,26 +4088,26 @@ body.is-onboarding .bottom-nav-wrap {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  transition: transform 0.22s var(--ease-bounce);
+  transition: transform 180ms var(--ease-snappy);
 }
 
 .ml-stepper-wrap.is-nudge-left {
-  animation: mlNudgeLeft 0.22s var(--ease-bounce);
+  animation: mlNudgeLeft 180ms var(--ease-snappy);
 }
 
 .ml-stepper-wrap.is-nudge-right {
-  animation: mlNudgeRight 0.22s var(--ease-bounce);
+  animation: mlNudgeRight 180ms var(--ease-snappy);
 }
 
 @keyframes mlNudgeLeft {
   0% { transform: translateX(0); }
-  35% { transform: translateX(-4px); }
+  35% { transform: translateX(-2.5px); }
   100% { transform: translateX(0); }
 }
 
 @keyframes mlNudgeRight {
   0% { transform: translateX(0); }
-  35% { transform: translateX(4px); }
+  35% { transform: translateX(2.5px); }
   100% { transform: translateX(0); }
 }
 
@@ -4189,11 +4122,11 @@ body.is-onboarding .bottom-nav-wrap {
   border: 1px solid var(--border-strong);
   box-shadow: var(--glass-shadow-sm);
   color: var(--primary);
-  transition: transform 0.2s var(--ease-bounce), background 0.16s ease;
+  transition: transform 180ms var(--ease-snappy), background 180ms var(--ease-snappy);
 }
 
 .ml-stepper-btn:active {
-  transform: scale(0.91);
+  transform: scale(0.96);
 }
 
 .ml-stepper-field {
@@ -4265,7 +4198,7 @@ body.is-onboarding .bottom-nav-wrap {
   background: linear-gradient(90deg, rgba(180, 35, 24, 0.18), rgba(180, 35, 24, 0.34));
   transform-origin: left center;
   transform: scaleX(0);
-  transition: transform 0.24s var(--ease-bounce);
+  transition: transform 200ms var(--ease-snappy);
   pointer-events: none;
 }
 
@@ -4287,7 +4220,7 @@ body.is-onboarding .bottom-nav-wrap {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  transition: border-color 0.24s ease, transform 0.22s var(--ease-bounce);
+  transition: border-color 200ms var(--ease-snappy), transform 200ms var(--ease-snappy);
 }
 
 .liquid-copy-fill {
@@ -4298,7 +4231,7 @@ body.is-onboarding .bottom-nav-wrap {
   transform-origin: left center;
   transform: scaleX(0);
   opacity: 0;
-  transition: transform 0.26s var(--ease-out), opacity 0.22s ease;
+  transition: transform 220ms var(--ease-snappy), opacity 200ms var(--ease-snappy);
   pointer-events: none;
 }
 
@@ -4314,8 +4247,8 @@ body.is-onboarding .bottom-nav-wrap {
 .liquid-copy-btn.is-copied .callout-badge {
   background: #d1fae5;
   color: #0b6e40;
-  transform: scale(1.06);
-  transition: transform 0.24s var(--ease-bounce), background 0.2s ease, color 0.2s ease;
+  transform: scale(1.03);
+  transition: transform 200ms var(--ease-snappy), background 180ms var(--ease-snappy), color 180ms var(--ease-snappy);
 }
 
 .liquid-copy-btn.is-copied .callout-row__title {
@@ -4331,7 +4264,7 @@ body.is-onboarding .bottom-nav-wrap {
   color: #6ee7b7;
 }
 
-/* 5. Unified elastic squash & stretch on remaining standard buttons */
+/* 5. Crisp tactile feedback on remaining standard buttons */
 .btn-primary,
 .btn-secondary,
 .btn-danger,
@@ -4342,7 +4275,7 @@ body.is-onboarding .bottom-nav-wrap {
 .hero-level-pill,
 .avatar-btn,
 .icon-circle-btn {
-  transition: transform 0.22s var(--ease-bounce), background 0.16s ease, color 0.16s ease, box-shadow 0.18s ease;
+  transition: transform 200ms var(--ease-snappy), background 180ms var(--ease-snappy), color 180ms var(--ease-snappy), box-shadow 180ms var(--ease-snappy);
 }
 
 .btn-primary:not(:disabled):active,
@@ -4355,38 +4288,48 @@ body.is-onboarding .bottom-nav-wrap {
 .hero-level-pill:active,
 .avatar-btn:active,
 .icon-circle-btn:not(:disabled):active {
-  transform: scale(0.93);
-  transition-duration: 0.08s;
-  transition-timing-function: ease-out;
+  transform: scale(0.97);
+  transition-duration: 90ms;
+  transition-timing-function: var(--ease-snappy);
 }
 
+/* ==================== REDUCED MOTION ==================== */
 @media (prefers-reduced-motion: reduce) {
-  .quick-btn__surface,
-  .mascot-card:not(.is-locked),
-  .xp-card:not(.xp-card--static),
-  .callout-row:not(.callout-row--static),
-  .pill-action,
-  .liquid-check-pill,
-  .liquid-intensity-pill,
-  .drink-chip:not(.drink-chip--info),
-  .bar-col,
-  .switch-track::after,
-  .theme-pill-switch__thumb,
-  .theme-pill-switch__thumb .material-symbols-outlined,
-  .ml-stepper-wrap,
-  .ml-stepper-btn,
-  .liquid-copy-fill,
-  .btn-primary,
-  .btn-secondary,
-  .btn-danger,
-  .nav-item,
-  .stepper-btn,
-  .segmented__btn,
-  .goal-pill,
-  .hero-level-pill,
-  .avatar-btn,
-  .icon-circle-btn {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .wave-front,
+  .wave-back,
+  .bubble,
+  .fish-swim,
+  .duck-float,
+  .view-fade,
+  .modal-sheet,
+  .modal-sheet.is-opening,
+  .mascot-stage.is-splashing,
+  .quick-btn.is-tapped .quick-btn__surface,
+  .hero-celebration-ring.is-bursting,
+  [data-view="storico"].view-fade > *,
+  [data-view="impostazioni"].view-fade > *,
+  [data-view="storico"].view-fade .summary-card,
+  [data-view="storico"].view-fade .log-item,
+  [data-view="storico"].view-fade .bar-col .bar-capsule,
+  .sync-why-hint.is-visible,
+  .is-shaking,
+  .theme-pill-switch.is-switching .theme-pill-switch__thumb .material-symbols-outlined,
+  .ml-stepper-wrap.is-nudge-left,
+  .ml-stepper-wrap.is-nudge-right {
+    animation: none !important;
   }
 
   .quick-btn:active .quick-btn__surface,
@@ -4411,20 +4354,5 @@ body.is-onboarding .bottom-nav-wrap {
   .avatar-btn:active,
   .icon-circle-btn:not(:disabled):active {
     transform: none;
-  }
-
-  .modal-sheet.is-opening,
-  [data-view="storico"].view-fade > *,
-  [data-view="impostazioni"].view-fade > *,
-  [data-view="storico"].view-fade .summary-card,
-  [data-view="storico"].view-fade .log-item,
-  [data-view="storico"].view-fade .bar-col .bar-capsule,
-  .sync-why-hint.is-visible,
-  .is-shaking,
-  .theme-pill-switch.is-switching .theme-pill-switch__thumb,
-  .theme-pill-switch.is-switching .theme-pill-switch__thumb .material-symbols-outlined,
-  .ml-stepper-wrap.is-nudge-left,
-  .ml-stepper-wrap.is-nudge-right {
-    animation: none !important;
   }
 }
