@@ -178,33 +178,40 @@ export function renderHistoryView(mainEl, store, selectedDayKey, weekOffset = 0,
       </section>
 
       <section class="section-stack">
-        <h3 class="section-heading">${escapeHtml(t('history.weeklySummary'))}</h3>
-        <div class="summary-grid">
-          <div class="summary-card">
-            <div class="summary-icon summary-icon--primary" aria-hidden="true">
-              <span class="material-symbols-outlined">water_full</span>
+        <details class="glass-accordion glass-accordion--section" open>
+          <summary class="glass-accordion__summary glass-accordion__summary--heading">
+            <h3 class="section-heading">${escapeHtml(t('history.weeklySummary'))}</h3>
+            <span class="material-symbols-outlined glass-accordion__chevron" aria-hidden="true">expand_more</span>
+          </summary>
+          <div class="glass-accordion__inner">
+            <div class="summary-grid">
+              <div class="summary-card">
+                <div class="summary-icon summary-icon--primary" aria-hidden="true">
+                  <span class="material-symbols-outlined">water_full</span>
+                </div>
+                <span class="summary-label">${escapeHtml(t('history.avg'))}</span>
+                <span class="summary-val tabular-num">${hasAnyWeekData ? formatVolume(avgMl, unit, false) : '—'}</span>
+                <span class="muted-sm">${escapeHtml(hasAnyWeekData ? (unit === 'oz' ? t('history.ozPerDay') : t('history.mlPerDay')) : t('common.noData'))}</span>
+              </div>
+              <div class="summary-card">
+                <div class="summary-icon summary-icon--tertiary" aria-hidden="true">
+                  <span class="material-symbols-outlined">verified</span>
+                </div>
+                <span class="summary-label">${escapeHtml(t('history.goals'))}</span>
+                <span class="summary-val summary-val--tertiary tabular-num">${reachedCount}/7</span>
+                <span class="muted-sm tabular-num">${reachedPct}%</span>
+              </div>
+              <div class="summary-card">
+                <div class="summary-icon summary-icon--secondary" aria-hidden="true">
+                  <span class="material-symbols-outlined">emoji_events</span>
+                </div>
+                <span class="summary-label">${escapeHtml(t('history.best'))}</span>
+                <span class="summary-val summary-val--secondary">${bestDay ? escapeHtml(bestDay.dayShort) : '—'}</span>
+                <span class="muted-sm tabular-num">${bestDay ? escapeHtml(formatVolume(bestDay.totalMl, unit)) : escapeHtml(t('common.noData'))}</span>
+              </div>
             </div>
-            <span class="summary-label">${escapeHtml(t('history.avg'))}</span>
-            <span class="summary-val tabular-num">${hasAnyWeekData ? formatVolume(avgMl, unit, false) : '—'}</span>
-            <span class="muted-sm">${escapeHtml(hasAnyWeekData ? (unit === 'oz' ? t('history.ozPerDay') : t('history.mlPerDay')) : t('common.noData'))}</span>
           </div>
-          <div class="summary-card">
-            <div class="summary-icon summary-icon--tertiary" aria-hidden="true">
-              <span class="material-symbols-outlined">verified</span>
-            </div>
-            <span class="summary-label">${escapeHtml(t('history.goals'))}</span>
-            <span class="summary-val summary-val--tertiary tabular-num">${reachedCount}/7</span>
-            <span class="muted-sm tabular-num">${reachedPct}%</span>
-          </div>
-          <div class="summary-card">
-            <div class="summary-icon summary-icon--secondary" aria-hidden="true">
-              <span class="material-symbols-outlined">emoji_events</span>
-            </div>
-            <span class="summary-label">${escapeHtml(t('history.best'))}</span>
-            <span class="summary-val summary-val--secondary">${bestDay ? escapeHtml(bestDay.dayShort) : '—'}</span>
-            <span class="muted-sm tabular-num">${bestDay ? escapeHtml(formatVolume(bestDay.totalMl, unit)) : escapeHtml(t('common.noData'))}</span>
-          </div>
-        </div>
+        </details>
       </section>
 
       <section class="section-stack">

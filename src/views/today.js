@@ -15,7 +15,73 @@ import {
 import { computeFillY, getFaceBand, getFaceMarkup, getFaceScale, getFaceYOffset, renderMascotSVG } from '../mascots.js';
 import { attachMascotInteractions } from '../physics.js';
 import { renderContainerSvg } from '../ui/drinkIcons.js';
-import { escapeHtml, formatRelativeTime, formatTime, formatTodayDate, formatVolume } from '../utils/format.js';
+import { computeGoalGradientPct, escapeHtml, formatRelativeTime, formatTime, formatTodayDate, formatVolume } from '../utils/format.js';
+
+export const MAX_TAP_DRAG_PX = 8;
+
+/**
+ * Binds a scroll-safe click handler: never fires on pointerdown/touchstart,
+ * relies on native click, and cancels activation if pointer moved > 8px or was cancelled.
+ */
+export function bindScrollSafeClick(el, onActivate, { maxDragPx = MAX_TAP_DRAG_PX } = {}) {
+  if (!el || typeof onActivate !== 'function') return;
+  let pointerStart = null;
+  let hadPointerGesture = false;
+  let movedTooFar = false;
+  let resetTimer = null;
+
+  const scheduleReset = () => {
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => {
+      hadPointerGesture = false;
+      movedTooFar = false;
+      pointerStart = null;
+    }, 120);
+  };
+
+  el.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    clearTimeout(resetTimer);
+    hadPointerGesture = true;
+    movedTooFar = false;
+    pointerStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  });
+
+  el.addEventListener('pointermove', (e) => {
+    if (!pointerStart || e.pointerId !== pointerStart.id || movedTooFar) return;
+    const dx = e.clientX - pointerStart.x;
+    const dy = e.clientY - pointerStart.y;
+    if (Math.hypot(dx, dy) > maxDragPx) {
+      movedTooFar = true;
+    }
+  });
+
+  el.addEventListener('pointercancel', (e) => {
+    if (pointerStart && e.pointerId === pointerStart.id) {
+      pointerStart = null;
+      movedTooFar = true;
+      scheduleReset();
+    }
+  });
+
+  el.addEventListener('pointerup', (e) => {
+    if (pointerStart && e.pointerId === pointerStart.id) {
+      pointerStart = null;
+      if (movedTooFar) scheduleReset();
+    }
+  });
+
+  el.addEventListener('click', (e) => {
+    clearTimeout(resetTimer);
+    const cancelledByDrag = hadPointerGesture && movedTooFar;
+    hadPointerGesture = false;
+    movedTooFar = false;
+    pointerStart = null;
+    if (cancelledByDrag || el.disabled) return;
+    onActivate(e);
+  });
+}
 
 function renderQuickGridHtml(drinkId, unit) {
   return getQuickPresets(drinkId)
@@ -149,6 +215,9 @@ export function renderTodayView(mainEl, store, handlers) {
             <span class="hero-current tabular-num" id="today-current">${formatVolume(m.totalMl, m.unit, false)}</span>
             <span class="hero-target tabular-num" id="today-target">/ ${formatVolume(m.goalMl, m.unit)}</span>
           </div>
+          <div class="xp-bar-track hero-goal-track" aria-hidden="true">
+            <div class="xp-bar-fill hero-goal-fill" id="today-goal-bar-fill" style="width:${computeGoalGradientPct(m.percent)}%"></div>
+          </div>
           <p class="hero-message" id="today-message">${m.messageHtml}</p>
           <div
             class="pace-pill ${m.pace.inWindow && !reached ? (m.pace.status === 'behind' ? 'pace-pill--behind' : 'pace-pill--ok') : ''}"
@@ -170,7 +239,7 @@ export function renderTodayView(mainEl, store, handlers) {
             <span class="xp-card__pct tabular-num" id="today-xp-pct">${m.prog.progressToNextPct}%</span>
           </div>
           <div class="xp-bar-track" aria-hidden="true">
-            <div class="xp-bar-fill" id="today-xp-fill" style="width:${m.prog.progressToNextPct}%"></div>
+            <div class="xp-bar-fill" id="today-xp-fill" style="width:${computeGoalGradientPct(m.prog.progressToNextPct)}%"></div>
           </div>
         </button>
       </section>
@@ -367,41 +436,13 @@ export function renderTodayView(mainEl, store, handlers) {
     </div>
   `;
 
-  const bindInstantTap = (el, onActivate) => {
-    if (!el) return;
-    let suppressNextClick = false;
-    let resetTimer = null;
-
-    el.addEventListener('pointerdown', (e) => {
-      if (!e.isPrimary) return;
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (el.disabled) return;
-      suppressNextClick = true;
-      clearTimeout(resetTimer);
-      resetTimer = setTimeout(() => {
-        suppressNextClick = false;
-      }, 700);
-      onActivate(e);
-    });
-
-    el.addEventListener('click', (e) => {
-      if (suppressNextClick) {
-        suppressNextClick = false;
-        clearTimeout(resetTimer);
-        return;
-      }
-      if (el.disabled) return;
-      onActivate(e);
-    });
-  };
-
   mainEl.querySelector('#btn-go-goal')?.addEventListener('click', () => handlers.onNavigate('impostazioni'));
   mainEl.querySelector('#btn-open-evolution')?.addEventListener('click', handlers.onOpenEvolution);
   mainEl.querySelector('#btn-xp-evolution')?.addEventListener('click', handlers.onOpenEvolution);
   mainEl.querySelector('#btn-urine-check')?.addEventListener('click', handlers.onOpenUrineCheck);
-  bindInstantTap(mainEl.querySelector('#btn-intensity-toggle'), handlers.onToggleIntensity);
+  bindScrollSafeClick(mainEl.querySelector('#btn-intensity-toggle'), handlers.onToggleIntensity);
   mainEl.querySelector('#btn-urine-prompt-no')?.addEventListener('click', handlers.onPromptSnooze);
-  bindInstantTap(mainEl.querySelector('#btn-urine-quick-add'), handlers.onQuickRehydrate);
+  bindScrollSafeClick(mainEl.querySelector('#btn-urine-quick-add'), handlers.onQuickRehydrate);
   mainEl.querySelector('#btn-urine-followup-close')?.addEventListener('click', handlers.onDismissFollowup);
 
   mainEl.querySelectorAll('[data-prompt-color]').forEach((btn) => {
@@ -430,7 +471,7 @@ export function renderTodayView(mainEl, store, handlers) {
 
   const bindQuickButtons = () => {
     mainEl.querySelectorAll('[data-add-ml]').forEach((btn) => {
-      bindInstantTap(btn, () => {
+      bindScrollSafeClick(btn, () => {
         const ml = Number(btn.dataset.addMl);
         const label = formatLocalizedQuickSipLabel(store.getState().settings.selectedDrink, btn.dataset.addLabel);
 
@@ -446,7 +487,7 @@ export function renderTodayView(mainEl, store, handlers) {
   };
 
   mainEl.querySelectorAll('[data-drink-id]').forEach((btn) => {
-    bindInstantTap(btn, () => {
+    bindScrollSafeClick(btn, () => {
       const nextDrink = store.setSelectedDrink(btn.dataset.drinkId);
       mainEl.querySelectorAll('[data-drink-id]').forEach((chip) => {
         const isSelected = chip.dataset.drinkId === nextDrink;
@@ -463,7 +504,7 @@ export function renderTodayView(mainEl, store, handlers) {
 
   bindQuickButtons();
 
-  bindInstantTap(mainEl.querySelector('#btn-undo-sip'), handlers.onUndoSip);
+  bindScrollSafeClick(mainEl.querySelector('#btn-undo-sip'), handlers.onUndoSip);
   mainEl.querySelector('#btn-custom-amount')?.addEventListener('click', handlers.onOpenCustomAmount);
 }
 
@@ -488,6 +529,7 @@ function updateTodayViewInPlace(mainEl, store, { addedEffectiveMl = 0, justReach
   const xpLabel = view.querySelector('#today-xp-label');
   const xpPct = view.querySelector('#today-xp-pct');
   const xpFill = view.querySelector('#today-xp-fill');
+  const goalBarFill = view.querySelector('#today-goal-bar-fill');
   const streakEl = view.querySelector('#today-streak-val');
   const lastSipEl = view.querySelector('#today-last-sip');
   const sipsCountEl = view.querySelector('#today-sips-count span:last-child');
@@ -542,7 +584,8 @@ function updateTodayViewInPlace(mainEl, store, { addedEffectiveMl = 0, justReach
 
   if (xpLabel) xpLabel.textContent = m.levelProgressText;
   if (xpPct) xpPct.textContent = `${m.prog.progressToNextPct}%`;
-  if (xpFill) xpFill.style.width = `${m.prog.progressToNextPct}%`;
+  if (xpFill) xpFill.style.width = `${computeGoalGradientPct(m.prog.progressToNextPct)}%`;
+  if (goalBarFill) goalBarFill.style.width = `${computeGoalGradientPct(m.percent)}%`;
 
   if (streakEl) streakEl.textContent = `${m.streak} ${m.streak === 1 ? t('common.day') : t('common.days')}`;
   if (lastSipEl) lastSipEl.textContent = formatRelativeTime(m.lastLog?.timestamp, store.now());

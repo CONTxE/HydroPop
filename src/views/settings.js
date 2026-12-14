@@ -2,8 +2,10 @@ import { DRINK_TYPES, getDrinkLabel } from '../drinks.js';
 import { LANGUAGE_OPTIONS, getLanguage, setLanguage, t } from '../i18n.js';
 import { getLocalizedLevelMeta } from '../state.js';
 import { playBloop } from '../audio.js';
-import { escapeHtml, formatRelativeTime, formatTime, formatVolume } from '../utils/format.js';
+import { computeGoalGradientPct, escapeHtml, formatRelativeTime, formatTime, formatVolume } from '../utils/format.js';
 import { showToast } from '../ui/toast.js';
+import { beginDelayedAsyncAction, SPINNER_DELAY_MS } from '../ui/asyncButton.js';
+import { bindRangeScrubber } from '../ui/rangeScrubber.js';
 import { bindEvolutionCards, renderEvolutionCardsHtml } from '../ui/modals.js';
 import {
   canShowLocalNotification,
@@ -20,6 +22,8 @@ const GOAL_MAX = 4500;
 
 let syncSuccessUntil = 0;
 let syncSuccessTimer = null;
+let syncLoadingStartedAt = 0;
+let syncSpinnerTimer = null;
 
 function isSyncSuccessActive() {
   return Date.now() < syncSuccessUntil;
@@ -53,7 +57,11 @@ function renderAccountSyncSection(sync) {
           >
             ${escapeHtml(t('settings.syncNowBtn'))}
           </button>
-          <p class="sync-why-hint" id="sync-why-hint" role="status" hidden></p>
+          <div class="accordion-reveal" id="sync-why-hint" role="status" aria-live="polite">
+            <div class="accordion-reveal__inner">
+              <p class="sync-why-hint" id="sync-why-hint-text"></p>
+            </div>
+          </div>
         </div>
       </section>
     `;
@@ -79,12 +87,19 @@ function renderAccountSyncSection(sync) {
         : lastSyncedLabel;
   const isOffline = sync.status === 'offline' || sync.isOnline === false;
   const isSyncing = sync.status === 'syncing';
+  if (isSyncing) {
+    if (!syncLoadingStartedAt) syncLoadingStartedAt = Date.now();
+  } else {
+    syncLoadingStartedAt = 0;
+    clearTimeout(syncSpinnerTimer);
+  }
+  const showSpinnerNow = isSyncing && Date.now() - syncLoadingStartedAt >= SPINNER_DELAY_MS;
   const showSuccess = !isSyncing && !isOffline && isSyncSuccessActive();
 
   const syncBtnClass = [
     'btn-secondary',
     'action-feedback-btn',
-    isSyncing ? 'is-loading' : '',
+    showSpinnerNow ? 'is-loading' : '',
     showSuccess ? 'is-success' : '',
     isOffline ? 'is-muted-disabled' : ''
   ]
@@ -92,7 +107,7 @@ function renderAccountSyncSection(sync) {
     .join(' ');
 
   const syncBtnInner = isSyncing
-    ? `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(t('settings.syncingBtn'))}</span>`
+    ? `${showSpinnerNow ? '<span class="btn-spinner" aria-hidden="true"></span>' : ''}<span>${escapeHtml(t('settings.syncingBtn'))}</span>`
     : showSuccess
       ? `<span class="material-symbols-outlined icon-filled" aria-hidden="true">check_circle</span><span>${escapeHtml(t('settings.syncedBtn'))}</span>`
       : `<span>${escapeHtml(t('settings.syncNowBtn'))}</span>`;
@@ -127,7 +142,11 @@ function renderAccountSyncSection(sync) {
             ${escapeHtml(t('settings.logoutBtn'))}
           </button>
         </div>
-        <p class="sync-why-hint" id="sync-why-hint" role="status" hidden></p>
+        <div class="accordion-reveal" id="sync-why-hint" role="status" aria-live="polite">
+          <div class="accordion-reveal__inner">
+            <p class="sync-why-hint" id="sync-why-hint-text"></p>
+          </div>
+        </div>
 
         <button type="button" class="callout-row callout-row--subtle hold-danger-btn" id="btn-account-delete">
           <span class="hold-danger-fill" aria-hidden="true"></span>
@@ -212,29 +231,43 @@ function bindHoldToConfirm(btn, onConfirm, durationMs = 1200) {
 }
 
 function bindAccountSyncActions(container, handlers) {
+  const syncBtn = container.querySelector('#btn-account-sync');
+  if (syncLoadingStartedAt && syncBtn?.disabled && !syncBtn.querySelector('.btn-spinner')) {
+    const remaining = Math.max(0, SPINNER_DELAY_MS - (Date.now() - syncLoadingStartedAt));
+    clearTimeout(syncSpinnerTimer);
+    syncSpinnerTimer = setTimeout(() => {
+      const liveSlot = document.getElementById('settings-account-sync-slot');
+      const liveBtn = liveSlot?.querySelector('#btn-account-sync');
+      if (syncLoadingStartedAt && liveBtn?.disabled && !liveBtn.querySelector('.btn-spinner')) {
+        liveBtn.classList.add('is-loading');
+        liveBtn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(t('settings.syncingBtn'))}</span>`;
+      }
+    }, remaining);
+  }
+
   container.querySelector('#btn-account-auth')?.addEventListener('click', () => handlers.onOpenAuth?.('login'));
-  container.querySelector('#btn-account-sync')?.addEventListener('click', async (e) => {
+  syncBtn?.addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     const reason = btn.dataset.syncDisabledReason;
     if (reason) {
-      const hintEl = container.querySelector('#sync-why-hint');
-      if (hintEl) {
-        hintEl.textContent =
+      const hintWrap = container.querySelector('#sync-why-hint');
+      const hintText = container.querySelector('#sync-why-hint-text');
+      if (hintWrap && hintText) {
+        hintText.textContent =
           reason === 'guest' ? t('settings.syncWhyGuest') : t('settings.syncWhyOffline');
-        hintEl.hidden = false;
-        hintEl.classList.remove('is-visible');
-        void hintEl.offsetWidth;
-        hintEl.classList.add('is-visible');
+        hintWrap.classList.add('is-open');
       }
       return;
     }
 
-    btn.disabled = true;
-    btn.classList.add('is-loading');
-    btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(t('settings.syncingBtn'))}</span>`;
+    syncLoadingStartedAt = Date.now();
+    const asyncCtrl = beginDelayedAsyncAction(btn, { pendingLabel: t('settings.syncingBtn') });
 
     const res = await handlers.onManualSync?.();
+    syncLoadingStartedAt = 0;
+    clearTimeout(syncSpinnerTimer);
     if (res?.ok) {
+      asyncCtrl.cancel();
       syncSuccessUntil = Date.now() + 1500;
       clearTimeout(syncSuccessTimer);
       const slot = document.getElementById('settings-account-sync-slot');
@@ -255,9 +288,7 @@ function bindAccountSyncActions(container, handlers) {
         }
       }, 1500);
     } else if (btn.isConnected && !btn.dataset.syncDisabledReason) {
-      btn.disabled = false;
-      btn.classList.remove('is-loading');
-      btn.innerHTML = `<span>${escapeHtml(t('settings.syncNowBtn'))}</span>`;
+      asyncCtrl.cancel(`<span>${escapeHtml(t('settings.syncNowBtn'))}</span>`);
     }
   });
   container.querySelector('#btn-account-logout')?.addEventListener('click', () => handlers.onOpenLogout?.());
@@ -344,16 +375,19 @@ export function renderSettingsView(mainEl, store, handlers) {
                 <span class="material-symbols-outlined" aria-hidden="true">add</span>
               </button>
             </div>
-            <input
-              id="settings-goal-range"
-              class="goal-range"
-              type="range"
-              min="${sliderMin}"
-              max="${sliderMax}"
-              step="50"
-              value="${state.dailyGoal}"
-              aria-label="${escapeHtml(t('onboarding.rangeAria'))}"
-            />
+            <div class="range-scrubber-wrap">
+              <div class="range-scrubber-bubble tabular-num" id="settings-goal-bubble" aria-hidden="true"></div>
+              <input
+                id="settings-goal-range"
+                class="goal-range"
+                type="range"
+                min="${sliderMin}"
+                max="${sliderMax}"
+                step="50"
+                value="${state.dailyGoal}"
+                aria-label="${escapeHtml(t('onboarding.rangeAria'))}"
+              />
+            </div>
           </div>
 
           <button type="button" class="callout-row" id="btn-smart-calc">
@@ -369,19 +403,24 @@ export function renderSettingsView(mainEl, store, handlers) {
             <span class="material-symbols-outlined callout-row__chevron" aria-hidden="true">chevron_right</span>
           </button>
 
-          <div class="drink-factors-block">
-            <span class="field-label">${escapeHtml(t('settings.drinkFactors'))}</span>
-            <div class="drink-chips drink-chips--static">
-              ${DRINK_TYPES.map(
-                (d) => `
-                <span class="drink-chip drink-chip--info">
-                  <span class="material-symbols-outlined icon-filled" aria-hidden="true">${d.icon}</span>
-                  <span>${escapeHtml(getDrinkLabel(d.id))} ${Math.round(d.factor * 100)}%</span>
-                </span>
-              `
-              ).join('')}
+          <details class="glass-accordion drink-factors-accordion">
+            <summary class="glass-accordion__summary">
+              <span class="field-label">${escapeHtml(t('settings.drinkFactors'))}</span>
+              <span class="material-symbols-outlined glass-accordion__chevron" aria-hidden="true">expand_more</span>
+            </summary>
+            <div class="glass-accordion__inner">
+              <div class="drink-chips drink-chips--static">
+                ${DRINK_TYPES.map(
+                  (d) => `
+                  <span class="drink-chip drink-chip--info">
+                    <span class="material-symbols-outlined icon-filled" aria-hidden="true">${d.icon}</span>
+                    <span>${escapeHtml(getDrinkLabel(d.id))} ${Math.round(d.factor * 100)}%</span>
+                  </span>
+                `
+                ).join('')}
+              </div>
             </div>
-          </div>
+          </details>
         </div>
       </section>
 
@@ -512,7 +551,7 @@ export function renderSettingsView(mainEl, store, handlers) {
             </span>
           </div>
           <div class="xp-bar-track" aria-hidden="true">
-            <div class="xp-bar-fill" style="width:${prog.progressToNextPct}%"></div>
+            <div class="xp-bar-fill" style="width:${computeGoalGradientPct(prog.progressToNextPct)}%"></div>
           </div>
         </div>
 
@@ -675,6 +714,8 @@ export function renderSettingsView(mainEl, store, handlers) {
   mainEl.querySelector('#btn-goal-inc')?.addEventListener('click', () => updateGoal(store.getState().dailyGoal + 100));
 
   const rangeEl = mainEl.querySelector('#settings-goal-range');
+  const bubbleEl = mainEl.querySelector('#settings-goal-bubble');
+  bindRangeScrubber(rangeEl, bubbleEl, (val) => formatVolume(val, store.getState().settings.unit));
   rangeEl?.addEventListener('input', (e) => {
     const nextGoal = store.setBaseDailyGoal(Number(e.target.value));
     const valEl = mainEl.querySelector('#settings-goal-val');
@@ -827,7 +868,7 @@ export function renderSettingsView(mainEl, store, handlers) {
       void themePill.offsetWidth;
       themePill.classList.add('is-switching');
       clearTimeout(themePill._switchTimer);
-      themePill._switchTimer = setTimeout(() => themePill.classList.remove('is-switching'), 260);
+      themePill._switchTimer = setTimeout(() => themePill.classList.remove('is-switching'), 220);
       const thumbIcon = themePill.querySelector('.theme-pill-switch__thumb .material-symbols-outlined');
       if (thumbIcon) thumbIcon.textContent = isDark ? 'dark_mode' : 'light_mode';
     }

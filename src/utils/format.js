@@ -60,3 +60,63 @@ export function formatTime(timestamp) {
     hour12: false
   });
 }
+
+export const GOAL_GRADIENT_MIN_PCT = 6;
+
+/**
+ * Goal-Gradient head start: ensures progress bars show at least 6% visual fill at 0%.
+ */
+export function computeGoalGradientPct(percent, minPct = GOAL_GRADIENT_MIN_PCT) {
+  const num = Number(percent);
+  const clamped = Number.isFinite(num) ? Math.max(0, Math.min(100, num)) : 0;
+  return Math.max(minPct, clamped);
+}
+
+/**
+ * Postel's Law numeric normalizer for intermediate typing states (keeps "." or "12." intact).
+ */
+export function normalizeNumericInputDraft(raw, { allowDecimal = true } = {}) {
+  let cleaned = String(raw ?? '').replace(/\s+/g, '').replace(/,/g, '.');
+  if (!allowDecimal) {
+    return cleaned.replace(/[^0-9]/g, '');
+  }
+  cleaned = cleaned.replace(/[^0-9.]/g, '');
+  const dotIdx = cleaned.indexOf('.');
+  if (dotIdx !== -1) {
+    cleaned = cleaned.slice(0, dotIdx + 1) + cleaned.slice(dotIdx + 1).replace(/\./g, '');
+  }
+  return cleaned;
+}
+
+/**
+ * Parses tolerant user numeric strings (e.g. " 330 ", "12,5", "12.5") into a finite Number or NaN.
+ */
+export function parseTolerantNumber(raw) {
+  const normalized = String(raw ?? '').trim().replace(/\s+/g, '').replace(/,/g, '.');
+  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(normalized)) return NaN;
+  return Number.parseFloat(normalized);
+}
+
+/**
+ * Attaches tolerant live input normalization without discarding intermediate typing states.
+ */
+export function bindTolerantNumericInput(inputEl, { allowDecimal = true } = {}) {
+  if (!inputEl) return;
+  inputEl.addEventListener('input', () => {
+    const raw = inputEl.value;
+    const next = normalizeNumericInputDraft(raw, { allowDecimal });
+    if (next !== raw) {
+      const pos = typeof inputEl.selectionStart === 'number' ? inputEl.selectionStart : next.length;
+      const diff = raw.length - next.length;
+      inputEl.value = next;
+      const nextPos = Math.max(0, pos - Math.max(0, diff));
+      inputEl.setSelectionRange?.(nextPos, nextPos);
+    }
+  });
+  inputEl.addEventListener('blur', () => {
+    const parsed = parseTolerantNumber(inputEl.value);
+    if (Number.isFinite(parsed)) {
+      inputEl.value = String(parsed);
+    }
+  });
+}
