@@ -106,6 +106,16 @@ const cloudSync = createCloudSyncManager({
       render();
     }
   },
+  onSignedIn: () => {
+    selectedHistoryDayKey = store.todayKey();
+    applyTheme(store.getState().settings?.theme || 'system');
+    if (isOnboardingPending) {
+      enterAppFromOnboarding();
+    } else {
+      render();
+    }
+    refreshPushSubscription();
+  },
   onPasswordRecovery: () => {
     openPasswordRecoveryModal({
       onUpdatePassword: async (newPassword) => {
@@ -399,6 +409,7 @@ function openAuthFlow({ initialMode = 'login', onboardingPayload = null } = {}) 
         }
         showToast(t('toast.signedUp'));
       },
+      onSignInWithGoogle: () => cloudSync.signInWithGoogle(),
       onSendReset: (email) => cloudSync.sendPasswordReset(email),
       onOpenPrivacy: (onBack) => openPrivacyPolicyModal({ onBack })
     }

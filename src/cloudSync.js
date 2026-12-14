@@ -68,6 +68,7 @@ export function createCloudSyncManager({
   onStatusChange = null,
   onRemoteDataApplied = null,
   onPasswordRecovery = null,
+  onSignedIn = null,
   loadSupabaseClient = getSupabaseClient
 }) {
   let meta = readSyncMeta(storage);
@@ -81,6 +82,7 @@ export function createCloudSyncManager({
   let mutationSeq = 0;
   let authGeneration = 0;
   let isSigningOut = false;
+  let suppressAuthChangeSync = false;
 
   const isOnline = () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false);
 
@@ -179,6 +181,15 @@ export function createCloudSyncManager({
         } else if (event === 'SIGNED_OUT') {
           status = 'guest';
           lastError = null;
+        } else if (event === 'SIGNED_IN' && session?.user && !suppressAuthChangeSync && prevUserId !== nextUserId) {
+          markOnboardingDone(storage);
+          refreshDerivedStatus();
+          emitStatus();
+          onSignedIn?.({ event, session });
+          if (isOnline() && !inFlightSync && !isSigningOut) {
+            syncNow({ reason: 'oauth_signin', preferRemoteOnEmptyLocal: true });
+          }
+          return;
         } else {
           refreshDerivedStatus();
         }
@@ -221,6 +232,7 @@ export function createCloudSyncManager({
       const { data, error } = await supabase.auth.getSession();
       if (!error && data?.session) {
         session = data.session;
+        markOnboardingDone(storage);
         meta = {
           ...meta,
           userId: session.user.id,
@@ -236,6 +248,25 @@ export function createCloudSyncManager({
         session = null;
         refreshDerivedStatus();
         emitStatus();
+      }
+      if (typeof window !== 'undefined' && window.history?.replaceState) {
+        try {
+          const url = new URL(window.location.href);
+          const hasOAuthParams =
+            url.searchParams.has('code') ||
+            url.searchParams.has('error') ||
+            url.hash.includes('access_token=');
+          if (hasOAuthParams) {
+            url.searchParams.delete('code');
+            url.searchParams.delete('state');
+            url.searchParams.delete('error');
+            url.searchParams.delete('error_description');
+            const cleanUrl = url.pathname + (url.searchParams.toString() ? `?${url.searchParams.toString()}` : '');
+            window.history.replaceState({}, '', cleanUrl);
+          }
+        } catch {
+          // Ignore malformed URL state
+        }
       }
     } catch {
       // Offline o CDN non raggiungibile: l'app resta 100% utilizzabile in locale
@@ -398,11 +429,18 @@ export function createCloudSyncManager({
     }
     const supabase = await ensureClientReady();
     const emailRedirectTo = getSafeAuthRedirectUrl();
-    const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      ...(emailRedirectTo ? { options: { emailRedirectTo } } : {})
-    });
+    suppressAuthChangeSync = true;
+    let data;
+    let error;
+    try {
+      ({ data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        ...(emailRedirectTo ? { options: { emailRedirectTo } } : {})
+      }));
+    } finally {
+      suppressAuthChangeSync = false;
+    }
     if (error) {
       throw new Error(translateSupabaseError(error));
     }
@@ -434,10 +472,17 @@ export function createCloudSyncManager({
       throw new Error(t('err.needInternetSignin'));
     }
     const supabase = await ensureClientReady();
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password
-    });
+    suppressAuthChangeSync = true;
+    let data;
+    let error;
+    try {
+      ({ data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password
+      }));
+    } finally {
+      suppressAuthChangeSync = false;
+    }
     if (error) {
       throw new Error(translateSupabaseError(error));
     }
@@ -453,6 +498,24 @@ export function createCloudSyncManager({
 
     const syncRes = await syncNow({ reason: 'signin', preferRemoteOnEmptyLocal: true });
     return { snapshot: getSnapshot(), syncRes };
+  }
+
+  async function signInWithGoogle() {
+    if (!isOnline()) {
+      throw new Error(t('err.needInternetSignin'));
+    }
+    const supabase = await ensureClientReady();
+    const redirectTo = getSafeAuthRedirectUrl();
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo
+      }
+    });
+    if (error) {
+      throw new Error(translateSupabaseError(error));
+    }
+    return data;
   }
 
   async function sendPasswordReset(email) {
@@ -560,6 +623,7 @@ export function createCloudSyncManager({
     syncNow,
     signUp,
     signIn,
+    signInWithGoogle,
     sendPasswordReset,
     updatePassword,
     logout,

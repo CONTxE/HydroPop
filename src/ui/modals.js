@@ -914,14 +914,24 @@ export function openPrivacyPolicyModal({ onBack = null } = {}) {
   );
 }
 
+const GOOGLE_G_SVG = `
+  <svg class="google-oauth-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.31h6.45a5.52 5.52 0 0 1-2.39 3.62v3.01h3.87c2.26-2.08 3.56-5.15 3.56-8.67Z"/>
+    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3.01c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.11A12 12 0 0 0 12 24Z"/>
+    <path fill="#FBBC05" d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28V6.61H1.28a12 12 0 0 0 0 10.78l4-3.11Z"/>
+    <path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4 3.11c.95-2.84 3.6-4.95 6.72-4.95Z"/>
+  </svg>
+`;
+
 export function openAuthModal(
   { initialMode = 'login', initialEmail = '', initialName = '' } = {},
-  { onSignIn, onSignUp, onSendReset, onOpenPrivacy } = {}
+  { onSignIn, onSignUp, onSignInWithGoogle, onSendReset, onOpenPrivacy } = {}
 ) {
   let mode = initialMode === 'signup' || initialMode === 'reset' ? initialMode : 'login';
   let currentEmail = initialEmail || '';
   let showPassword = false;
   let busy = false;
+  let busySource = null; // 'form' | 'google'
   let showSpinner = false;
   let spinnerTimer = null;
   let errorMsg = '';
@@ -965,6 +975,28 @@ export function openAuthModal(
       }
 
       <p class="modal-copy">${escapeHtml(subtitleText)}</p>
+
+      ${
+        !isReset
+          ? `
+          <button
+            type="button"
+            class="btn-google-oauth action-feedback-btn"
+            id="btn-auth-google"
+            ${busy ? 'disabled' : ''}
+          >
+            ${
+              busy && busySource === 'google' && showSpinner
+                ? `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(t('auth.continueGoogle'))}</span>`
+                : `${GOOGLE_G_SVG}<span>${escapeHtml(t('auth.continueGoogle'))}</span>`
+            }
+          </button>
+          <div class="auth-divider" aria-hidden="true">
+            <span>${escapeHtml(t('auth.orDivider'))}</span>
+          </div>
+          `
+          : ''
+      }
 
       <form class="modal-form" id="form-auth" novalidate>
         <div class="field-group">
@@ -1035,10 +1067,10 @@ export function openAuthModal(
           }
           <button type="submit" class="btn-primary action-feedback-btn" id="btn-auth-submit" ${busy ? 'disabled' : ''}>
             ${
-              busy && showSpinner
+              busy && busySource === 'form' && showSpinner
                 ? `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(t('auth.wait'))}</span>`
                 : `<span>${escapeHtml(
-                    busy
+                    busy && busySource === 'form'
                       ? t('auth.wait')
                       : isReset
                         ? t('auth.sendEmail')
@@ -1123,11 +1155,43 @@ export function openAuthModal(
         onOpenPrivacy(() =>
           openAuthModal(
             { initialMode: mode, initialEmail: currentEmail, initialName },
-            { onSignIn, onSignUp, onSendReset, onOpenPrivacy }
+            { onSignIn, onSignUp, onSignInWithGoogle, onSendReset, onOpenPrivacy }
           )
         );
       } else {
         openPrivacyPolicyModal();
+      }
+    });
+
+    sheet.querySelector('#btn-auth-google')?.addEventListener('click', async () => {
+      if (busy) return;
+      busy = true;
+      busySource = 'google';
+      showSpinner = false;
+      clearTimeout(spinnerTimer);
+      errorMsg = '';
+      infoMsg = '';
+      mount(sheet);
+      spinnerTimer = setTimeout(() => {
+        if (!busy || busySource !== 'google' || !sheet.isConnected) return;
+        showSpinner = true;
+        const googleBtn = sheet.querySelector('#btn-auth-google');
+        if (googleBtn) {
+          googleBtn.classList.add('is-loading');
+          googleBtn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHtml(t('auth.continueGoogle'))}</span>`;
+        }
+      }, SPINNER_DELAY_MS);
+
+      try {
+        await onSignInWithGoogle?.();
+      } catch (err) {
+        clearTimeout(spinnerTimer);
+        busy = false;
+        busySource = null;
+        showSpinner = false;
+        errorMsg = err?.message || t('auth.errGeneric');
+        mount(sheet);
+        triggerShake(sheet.querySelector('#btn-auth-google'));
       }
     });
 
@@ -1159,13 +1223,14 @@ export function openAuthModal(
       }
 
       busy = true;
+      busySource = 'form';
       showSpinner = false;
       clearTimeout(spinnerTimer);
       errorMsg = '';
       infoMsg = '';
       mount(sheet);
       spinnerTimer = setTimeout(() => {
-        if (!busy || !sheet.isConnected) return;
+        if (!busy || busySource !== 'form' || !sheet.isConnected) return;
         showSpinner = true;
         const submitBtn = sheet.querySelector('#btn-auth-submit');
         if (submitBtn) {
@@ -1186,6 +1251,7 @@ export function openAuthModal(
           await onSendReset?.(email);
           clearTimeout(spinnerTimer);
           busy = false;
+          busySource = null;
           showSpinner = false;
           infoMsg = t('auth.resetSentInfo');
           mount(sheet);
@@ -1193,6 +1259,7 @@ export function openAuthModal(
       } catch (err) {
         clearTimeout(spinnerTimer);
         busy = false;
+        busySource = null;
         showSpinner = false;
         errorMsg = err?.message || t('auth.errGeneric');
         mount(sheet);

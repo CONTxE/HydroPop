@@ -3829,6 +3829,52 @@ body.is-onboarding .bottom-nav-wrap {
   margin-top: 2px;
 }
 
+.btn-google-oauth {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: var(--radius-full);
+  background: var(--glass-bg-subtle);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-strong);
+  border-top-color: var(--glass-border-top);
+  box-shadow: var(--glass-shadow-sm);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.btn-google-oauth:hover:not(:disabled) {
+  background: var(--glass-bg);
+}
+
+.google-oauth-icon {
+  flex-shrink: 0;
+  display: block;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
+}
+
 .auth-alert {
   padding: 10px 12px;
   border-radius: var(--radius-md);
@@ -3878,7 +3924,8 @@ body.is-onboarding .bottom-nav-wrap {
 
 .btn-primary:disabled,
 .btn-secondary:disabled,
-.btn-danger:disabled {
+.btn-danger:disabled,
+.btn-google-oauth:disabled {
   opacity: 0.55;
   cursor: not-allowed;
   transform: none;
@@ -4412,6 +4459,7 @@ body.is-onboarding .bottom-nav-wrap {
 .btn-primary,
 .btn-secondary,
 .btn-danger,
+.btn-google-oauth,
 .nav-item,
 .stepper-btn,
 .segmented__btn,
@@ -4425,6 +4473,7 @@ body.is-onboarding .bottom-nav-wrap {
 .btn-primary:not(:disabled):active,
 .btn-secondary:not(:disabled):active,
 .btn-danger:not(:disabled):active,
+.btn-google-oauth:not(:disabled):active,
 .nav-item:active,
 .stepper-btn:not(:disabled):active,
 .segmented__btn:active,
@@ -4490,6 +4539,7 @@ body.is-onboarding .bottom-nav-wrap {
   .btn-primary:not(:disabled):active,
   .btn-secondary:not(:disabled):active,
   .btn-danger:not(:disabled):active,
+  .btn-google-oauth:not(:disabled):active,
   .nav-item:active,
   .stepper-btn:not(:disabled):active,
   .segmented__btn:active,
