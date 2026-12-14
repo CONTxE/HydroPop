@@ -15,6 +15,7 @@ import {
 import { getFaceMarkup, renderMascotSVG } from '../mascots.js';
 import { renderContainerSvg } from './drinkIcons.js';
 import { escapeHtml, formatVolume } from '../utils/format.js';
+import { syncThemeColor } from '../theme.js';
 
 let lastFocusedEl = null;
 let initialized = false;
@@ -122,6 +123,7 @@ export function openModal(html, onBind, { labelledBy = '' } = {}) {
 
   backdrop.hidden = false;
   document.body.classList.add('modal-open');
+  syncThemeColor(document);
 
   if (originPoint) {
     const sheetRect = sheet.getBoundingClientRect();
@@ -155,6 +157,7 @@ export function closeModal() {
   sheet.classList.remove('is-opening');
   sheet.style.transformOrigin = '';
   document.body.classList.remove('modal-open');
+  syncThemeColor(document);
 
   if (lastFocusedEl && lastFocusedEl.isConnected) {
     lastFocusedEl.focus();

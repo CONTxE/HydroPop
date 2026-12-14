@@ -246,10 +246,25 @@ button {
   max-width: var(--app-max-w);
   min-height: 100dvh;
   margin: 0 auto;
+  padding-top: env(safe-area-inset-top, 0px);
   background: var(--surface);
   display: flex;
   flex-direction: column;
   isolation: isolate;
+}
+
+.app-shell::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: var(--app-max-w);
+  height: env(safe-area-inset-top, 0px);
+  background: var(--surface);
+  pointer-events: none;
+  z-index: calc(var(--z-header) + 1);
 }
 
 .app-shell::before {
@@ -272,18 +287,17 @@ button {
 
 .app-header {
   position: sticky;
-  top: 0;
+  top: env(safe-area-inset-top, 0px);
   z-index: var(--z-header);
-  padding-top: env(safe-area-inset-top, 0px);
-  background: rgba(244, 248, 251, 0.92);
+  background: rgba(244, 248, 251, 0.96);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow: var(--shadow-header);
 }
 
 .app-header__inner {
-  min-height: 60px;
-  padding: var(--space-2) var(--gutter);
+  min-height: 52px;
+  padding: 4px var(--gutter) 6px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -392,9 +406,10 @@ button {
 /* ==================== MAIN LAYOUT & TYPOGRAPHY ==================== */
 .app-main {
   flex: 1;
-  padding: var(--space-4) var(--gutter) calc(var(--nav-height) + 2.75rem + env(safe-area-inset-bottom, 0px));
+  padding: var(--space-3) var(--gutter) calc(var(--nav-height) + 2.75rem + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
+  touch-action: pan-y;
 }
 
 .view-stack {
@@ -1064,12 +1079,14 @@ button {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.65rem;
+  touch-action: pan-y;
 }
 
 .quick-btn {
   display: block;
   min-height: 112px;
   border-radius: var(--radius-lg);
+  touch-action: pan-y;
 }
 
 .quick-btn__surface {
@@ -2256,7 +2273,7 @@ button {
 /* ==================== TOAST & MODALS ==================== */
 .toast {
   position: fixed;
-  top: calc(68px + env(safe-area-inset-top, 0px));
+  top: calc(60px + env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%) translateY(-12px);
   max-width: calc(100vw - 2rem);
@@ -2306,6 +2323,7 @@ button {
   max-width: 412px;
   max-height: calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
+  touch-action: pan-y;
   background: var(--glass-sheet-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -3336,7 +3354,11 @@ button {
 }
 
 :root[data-theme="dark"] .app-header {
-  background: rgba(8, 19, 26, 0.8);
+  background: rgba(8, 19, 26, 0.94);
+}
+
+:root[data-theme="dark"] .modal-backdrop {
+  background: rgba(2, 6, 10, 0.64);
 }
 
 :root[data-theme="dark"] .quick-btn__surface {
@@ -3494,7 +3516,7 @@ body.is-onboarding .bottom-nav-wrap {
 
 .onboarding-screen {
   flex: 1;
-  padding: calc(var(--space-4) + env(safe-area-inset-top, 0px)) var(--gutter) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  padding: 4px var(--gutter) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: var(--space-4);

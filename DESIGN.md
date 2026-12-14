@@ -134,8 +134,12 @@ HydroPop uses a Mineral Water & Fresh Mint palette with dedicated light and dark
 
 ## Layout
 
-- **App Shell:** Centered mobile column (`max-width: 440px`, `min-height: 100dvh`) with sticky frosted header (`60px` inner height + `env(safe-area-inset-top)`) and fixed floating bottom navigation (`--nav-height: 64px` + `env(safe-area-inset-bottom)`).
-- **Spacing Rhythm:** Base `0.25rem` (`4px`) progression (`space-1` through `space-6`), horizontal page gutter `1.125rem` (`18px`).
+- **App Shell & Safe Area:** Centered mobile column (`max-width: 440px`, `min-height: 100dvh`) managing `padding-top: env(safe-area-inset-top, 0px)` directly on `.app-shell` alongside a fixed status-bar surface shield (`.app-shell::after`) so sticky scrolling never exposes content behind the notch/Dynamic Island or introduces double safe-area padding.
+- **Flush Header Alignment:** Sticky frosted header (`.app-header`, `top: env(safe-area-inset-top, 0px)`) eliminates redundant top padding; `.app-header__inner` (`min-height: 52px`, `padding: 4px var(--gutter) 6px`) sits nearly flush beneath the status bar with **`4px`** of visual breathing room and no empty bands or double borders.
+- **Dynamic Status Bar (`theme-color`):** `<meta name="theme-color">` in `index.html` (`viewport-fit=cover`) is synchronized dynamically in `src/theme.js` (`syncThemeColor`) from two live inputs:
+  1. Active theme top surface (`#f4f8fb` in Light mode, `#08131a` in Dark mode).
+  2. Modal/sheet overlay state: when `.modal-backdrop` opens (`rgba(10, 30, 46, 0.48)` in Light, `rgba(2, 6, 10, 0.64)` in Dark), `theme-color` updates to the exact alpha-blended darkened status bar (`#848f99` Light, `#040b10` Dark) and restores the base surface color upon modal close.
+- **Spacing Rhythm:** Base `0.25rem` (`4px`) progression (`space-1` through `space-6`), horizontal page gutter `1.125rem` (`18px`), bottom navigation clearance `calc(var(--nav-height) + 2.75rem + env(safe-area-inset-bottom, 0px))`.
 - **Touch Targets:** All interactive controls enforce a minimum `44px` hit target height (or `44x44px` tap area via padding on compact switches).
 
 ## Elevation & Depth
@@ -172,7 +176,8 @@ HydroPop enforces a strict, crisp motion standard across all interactive surface
 
 ### Buttons, Quick-Add Cards & Modals
 - **Interactive Feedback:** Buttons (`.btn-primary`, `.btn-secondary`, `.btn-danger`), quick-add cards (`.quick-btn__surface`), segmented controls, and callout rows share uniform `180ms–200ms var(--ease-snappy)` transitions and subtle `scale(0.97)` active press compression.
-- **Modal Sheets:** Enter cleanly via `sheetPop` (`220ms var(--ease-snappy)`, `opacity: 0 -> 1` and `scale(0.97) translateY(8px) -> scale(1) translateY(0)`).
+- **Scroll-Safe Quick-Add Activation:** Quick-add beverage buttons (*glass*, *can*, *bottle*, *thermos*, chips, undo, intensity) must **never** trigger intake logging on `pointerdown` or `touchstart`. They rely on native `click` guarded by `bindScrollSafeClick` (`src/views/today.js`), which cancels activation on `pointercancel` or whenever pointer travel exceeds **`8px`** (`Math.hypot(dx, dy) > 8`), paired with `touch-action: pan-y` on `.app-main`, `.quick-grid`, `.quick-btn`, and `.modal-sheet`.
+- **Modal Sheets:** Enter cleanly via `sheetPop` (`220ms var(--ease-snappy)`, `opacity: 0 -> 1` and `scale(0.97) translateY(8px) -> scale(1) translateY(0)`) while updating `<meta name="theme-color">` to match the darkened backdrop.
 - **Hold-to-Delete:** `.hold-danger-btn` sweeps `.hold-danger-fill` (`scaleX(0 -> 1)` over `1.2s linear`) for intentional destructive confirmation, snapping back in `200ms var(--ease-snappy)` on early release.
 
 ## Do's and Don'ts
@@ -182,9 +187,13 @@ HydroPop enforces a strict, crisp motion standard across all interactive surface
 - **Do** use `cubic-bezier(0.2, 0, 0, 1)` (`--ease-snappy`) for switches, modals, chips, and button feedback.
 - **Do** animate only GPU-composited properties (`transform`, `opacity`) for movement and state transitions.
 - **Do** respect `@media (prefers-reduced-motion: reduce)` globally for every animation, transition, and active transform.
+- **Do** synchronize `<meta name="theme-color">` with both the active Light/Dark top surface and modal backdrop open/close state.
+- **Do** keep `env(safe-area-inset-top)` on `.app-shell` with `4px` header breathing room rather than duplicating safe-area offsets inside sticky children.
+- **Do** bind quick-add water controls to native `click` with an `8px` drag-cancellation threshold (`bindScrollSafeClick`) and `touch-action: pan-y` on scrollable containers.
 - **Do** bump `CACHE_NAME` in `sw.js` whenever `styles.css`, `index.html`, or any `APP_SHELL_ASSETS` file changes.
 
 ### Don't:
+- **Don't** trigger water logging or destructive/mutating actions on `pointerdown` or `touchstart`.
 - **Don't** use elastic/rubbery bounce curves (e.g. `cubic-bezier(0.34, 1.56, 0.64, 1)`) or `scaleX`/`scaleY` squash-and-stretch distortion on switches or UI controls.
 - **Don't** animate layout-triggering properties (`width`, `height`, `margin`, `padding`, `left`, `top`) on interactive controls.
 - **Don't** ship new animated states without verifying they collapse cleanly under `prefers-reduced-motion: reduce`.

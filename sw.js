@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hydropop-v38';
+const CACHE_NAME = 'hydropop-v39';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const APP_SHELL_ASSETS = [
   './src/drinks.js',
   './src/storage.js',
   './src/state.js',
+  './src/theme.js',
   './src/syncMerge.js',
   './src/supabaseClient.js',
   './src/cloudSync.js',

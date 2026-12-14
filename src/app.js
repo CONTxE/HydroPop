@@ -12,6 +12,7 @@ import { formatVolume } from './utils/format.js';
 import { playBloop, playGoalCelebration, playLevelUp, playUndoTick } from './audio.js';
 import { initLiquidPhysics, pulseLiquid, requestMotionPermissionIfNeeded, setPhysicsActive } from './physics.js';
 import { showToast } from './ui/toast.js';
+import { syncThemeColor } from './theme.js';
 import {
   openAuthModal,
   openCustomAmountModal,
@@ -72,10 +73,7 @@ function applyTheme(themePref = store.getState().settings?.theme || 'system') {
   const prefersDark = Boolean(darkMediaQuery && darkMediaQuery.matches);
   const resolved = themePref === 'dark' || (themePref === 'system' && prefersDark) ? 'dark' : 'light';
   document.documentElement.dataset.theme = resolved;
-  const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) {
-    metaTheme.setAttribute('content', resolved === 'dark' ? '#08131a' : '#00695c');
-  }
+  syncThemeColor(document);
 }
 
 darkMediaQuery?.addEventListener?.('change', () => {
